@@ -1,0 +1,47 @@
+.draftInput {
+  position: relative;
+}
+.assistantBox .draftInput textarea {
+  padding-right: 52px;
+  display: block;
+}
+.assistantBox .draftMic {
+  position: absolute;
+  right: 8px;
+  top: 8px;
+  border-radius: 50%;
+  padding: 9px;
+}
+.voiceControls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+}
+.voiceControls small {
+  flex: 1 1 135px;
+}
+.voiceControls select {
+  width: auto;
+  max-width: 100px;
+  font-size: 12px;
+}
+.voiceControls [role="status"]::before {
+  content: "";
+  display: inline-block;
+  background: #ef5350;
+  width: 8px;
+  height: 8px;
+  margin-right: 6px;
+  border-radius: 50%;
+}
+.voiceControls [role="alert"] {
+  flex-basis: 100%;
+  color: inherit;
+}
+
+.assistantBox .draftMic[aria-pressed="true"] {
+  background: #bb3544;
+  color: white;
+}

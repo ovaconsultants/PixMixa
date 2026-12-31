@@ -1,0 +1,666 @@
+.photoStudio .desk:has(.assistantBox) .panel {
+  max-height: none;
+}
+.assistantBox {
+  display: grid;
+  gap: 13px;
+  font-size: 14px;
+}
+.assistantBox h2,
+.assistantBox button {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.assistantBox h2 svg {
+  color: #926df2;
+}
+.assistantBox small {
+  color: var(--muted);
+  line-height: 1.45;
+}
+.assistantLog {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  max-height: 31vh;
+  overflow: auto;
+  overflow-wrap: anywhere;
+  scrollbar-width: thin;
+}
+.assistantLog p {
+  border-radius: 14px 14px 14px 3px;
+  line-height: 1.46;
+  padding: 10px 13px;
+  background: var(--soft);
+  margin: 0;
+  max-width: 94%;
+  align-self: flex-start;
+  white-space: pre-wrap;
+}
+.assistantLog strong {
+  display: block;
+  font-size: 12px;
+  margin-bottom: 3px;
+}
+.assistantLog .fromUser {
+  background: #6341c9;
+  color: white;
+  border-radius: 14px 14px 3px 14px;
+  align-self: flex-end;
+}
+.assistantLog progress {
+  width: 100%;
+  accent-color: #7043e9;
+}
+.assistantBox form,
+.assistantReview {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+}
+.assistantBox textarea {
+  width: 100%;
+  resize: vertical;
+  padding: 12px;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  background: var(--panel);
+  color: inherit;
+  font: inherit;
+  box-sizing: border-box;
+}
+.assistantBox button {
+  border-radius: 10px;
+  background: var(--soft);
+  color: var(--ink);
+  justify-content: center;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+.assistantBox button:hover {
+  filter: brightness(0.94);
+}
+.photoStudio .assistantBox button.assistantPrimary {
+  background: #6542ce;
+  color: white;
+  flex: 1;
+}
+.assistantBox .wrap {
+  gap: 6px;
+}
+.assistantBox .suggestions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-top: 8px;
+}
+.assistantBox .suggestions button {
+  text-align: left;
+  min-height: 32px;
+}
+.photoStudio .desk:has(.assistantBox) canvas {
+  max-width: calc(60vh * var(--ratio) * var(--zoom));
+}
+.photoStudio .desk:has(.assistantBox) .stage > div {
+  background: var(--soft);
+}
+.photoStudio .desk:has(.assistantBox) canvas {
+  background: repeating-conic-gradient(#ccc 0 25%, #ddd 0 50%) 0/20px 20px;
+}
+@media (min-width: 1050px) {
+  .photoStudio .desk:has(.assistantBox) {
+    grid-template-columns: 115px minmax(0, 1fr) 345px;
+  }
+}
+@media (max-width: 850px) {
+  .photoStudio .desk:has(.assistantBox) .stage {
+    padding: 8px;
+  }
+  .photoStudio .desk:has(.assistantBox) canvas {
+    max-width: calc(36vh * var(--ratio) * var(--zoom));
+  }
+  .assistantBox textarea {
+    font-size: 16px;
+  }
+}
+.assistantBox {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  grid-template-columns: minmax(0, 1fr);
+}
+.assistantBox small {
+  white-space: normal;
+  overflow: visible;
+  font-size: 12px;
+}
+.assistantLog p {
+  font-size: 14px;
+  color: var(--ink);
+}
+.assistantLog p.fromUser {
+  color: white;
+}
+.assistantBox button {
+  min-width: 0;
+  max-width: 100%;
+}
+.assistantLog [role="status"] {
+  flex-shrink: 0;
+}
+.assistantLog p {
+  flex-shrink: 0;
+}
+.assistantBox form [title="Remove attachment"] {
+  white-space: normal;
+}
+
+.captionEditor label:not(.slider) {
+  display: grid;
+  gap: 6px;
+}
+.captionEditor label input:not([type="range"]) {
+  width: 100%;
+  padding: 10px;
+  border-radius: 9px;
+  border: 1px solid var(--line);
+  background: var(--panel);
+  color: inherit;
+}
+.captionEditor .slider {
+  margin: 0;
+}
+.captionEditor label input {
+  box-sizing: border-box;
+}
+.captionEditor select {
+  flex: 1;
+  min-width: 0;
+}
+.captionEditor input[type="color"] {
+  width: 46px;
+  height: 36px;
+}
+.assistantBox .captionEditor button[aria-pressed="true"] {
+  background: #6542ce;
+  color: white;
+}
+
+.photoStudio .chatLauncher {
+  position: fixed;
+  z-index: 16;
+  right: 22px;
+  bottom: calc(20px + env(safe-area-inset-bottom));
+  display: grid;
+  place-items: center;
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  border: 1px solid #ffffff45;
+  color: #fff;
+  background: linear-gradient(140deg, #8963fc, #552bc6);
+  box-shadow: 0 7px 22px #40169652;
+  cursor: pointer;
+}
+.photoStudio .chatLauncher:hover {
+  filter: brightness(1.09);
+}
+.chatLauncher span {
+  position: absolute;
+  right: 2px;
+  top: 2px;
+  width: 13px;
+  height: 13px;
+  border-radius: 50%;
+  background: #57dec3;
+  border: 2px solid var(--panel);
+}
+.photoStudio .desk .panel.floatingChat {
+  position: fixed;
+  z-index: 15;
+  right: 22px;
+  bottom: calc(88px + env(safe-area-inset-bottom));
+  width: min(360px, calc(100vw - 32px));
+  box-sizing: border-box;
+  max-height: calc(100dvh - 110px - env(safe-area-inset-bottom));
+  overflow: auto;
+  padding: 0 16px 14px;
+  border-radius: 22px;
+  box-shadow:
+    0 18px 60px #1e124632,
+    0 2px 10px #14093214;
+}
+.photoStudio .floatingChat[hidden] {
+  display: none;
+}
+.chatHeading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--panel);
+  border-bottom: 1px solid var(--line);
+  padding: 12px 0;
+}
+.photoStudio .floatingChat .chatHeading h2 {
+  margin: 0;
+  display: flex;
+  gap: 7px;
+  align-items: center;
+  font-size: 16px;
+}
+.photoStudio .chatHeading button {
+  border-radius: 50%;
+  min-height: 32px;
+  padding: 7px;
+}
+.floatingChat .assistantLog {
+  max-height: min(31dvh, 310px);
+}
+.floatingChat .chatDraft textarea {
+  display: block;
+  min-height: 66px;
+  padding: 10px;
+}
+.floatingChat .assistantBox > small {
+  font-size: 11px;
+}
+.floatingChat .assistantBox {
+  gap: 10px;
+}
+.photoStudio .desk:has(.floatingChat:not([hidden])) {
+  grid-template-columns: 105px minmax(0, 1fr) 358px;
+}
+@media (max-width: 850px) {
+  .photoStudio .desk:has(.floatingChat:not([hidden])) {
+    grid-template-columns: minmax(0, 1fr);
+    padding-bottom: 52dvh;
+  }
+  .photoStudio .chatLauncher {
+    right: 12px;
+    bottom: calc(12px + env(safe-area-inset-bottom));
+    width: 48px;
+    height: 48px;
+  }
+  .photoStudio .desk .panel.floatingChat {
+    right: 10px;
+    bottom: calc(68px + env(safe-area-inset-bottom));
+    width: min(370px, calc(100vw - 20px));
+    max-height: 51dvh;
+    padding: 0 12px 12px;
+  }
+  .floatingChat .assistantLog {
+    max-height: 13dvh;
+  }
+  .floatingChat .assistantBox:has(.captionEditor) .assistantLog,
+  .floatingChat .assistantBox:has(.captionEditor) > .wrap,
+  .floatingChat .assistantBox > small {
+    display: none;
+  }
+  .floatingChat .captionEditor {
+    gap: 7px;
+  }
+  .floatingChat .captionEditor label input {
+    font-size: 16px;
+  }
+  .floatingChat .assistantBox summary {
+    margin: 3px 0;
+  }
+  .floatingChat .chatDraft textarea {
+    min-height: 54px;
+    height: 56px;
+  }
+  .floatingChat .chatHeading h2 {
+    font-size: 15px;
+  }
+  .floatingChat .assistantBox form {
+    gap: 6px;
+  }
+  .photoStudio .desk:has(.floatingChat) .stage canvas {
+    scroll-margin-top: 8px;
+    max-width: calc(31dvh * var(--ratio) * var(--zoom));
+  }
+  .chatHeading {
+    padding: 7px 0;
+  }
+  .floatingChat .assistantBox {
+    gap: 8px;
+  }
+}
+.photoStudio .desk .panel.floatingChat {
+  width: min(394px, calc(100vw - 28px));
+  padding: 0 15px 12px;
+  border-radius: 23px;
+  box-shadow:
+    0 20px 65px #20154126,
+    0 3px 14px #20154112;
+}
+.photoStudio .desk:has(.floatingChat:not([hidden])) {
+  grid-template-columns: 105px minmax(0, 1fr) 390px;
+}
+.floatingChat .assistantBox {
+  gap: 12px;
+}
+.floatingChat .chatHeading {
+  gap: 5px;
+  padding: 13px 0;
+  justify-content: start;
+}
+.photoStudio .floatingChat .chatHeading h2 {
+  display: grid;
+  gap: 2px;
+  flex: 1;
+  line-height: 1.2;
+  font-size: 15px;
+  min-width: 0;
+}
+.chatHeading h2 small {
+  font-size: 11px;
+  font-weight: 500;
+}
+.coachMark {
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  margin-right: 5px;
+  border-radius: 13px;
+  color: white;
+  background: linear-gradient(145deg, #9c79fa, #5632cb);
+  box-shadow: inset 0 1px 1px #ffffff59;
+}
+.photoStudio
+  .floatingChat
+  :is(.chatHeading, .chatHistoryActions, .composerActions, .insightNav)
+  button:not(.assistantPrimary) {
+  background: transparent;
+  color: var(--muted);
+  padding: 6px;
+  min-height: 30px;
+  min-width: 28px;
+  border: 0;
+}
+.photoStudio
+  .floatingChat
+  :is(.chatHeading, .chatHistoryActions, .composerActions, .insightNav)
+  button:not(:disabled):hover {
+  background: var(--soft);
+  color: var(--ink);
+}
+.floatingChat .assistantLog {
+  max-height: min(40dvh, 365px);
+  gap: 11px;
+  overscroll-behavior: contain;
+  padding-right: 2px;
+}
+.floatingChat .assistantLog > * {
+  flex: none;
+  animation: coachIn 0.2s ease-out;
+}
+@keyframes coachIn {
+  from {
+    opacity: 0.2;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .floatingChat .assistantLog > * {
+    animation: none;
+  }
+}
+.floatingChat .assistantLog p {
+  font-size: 13px;
+  line-height: 1.5;
+  padding: 11px 13px;
+  border-radius: 15px 15px 15px 4px;
+}
+.floatingChat .assistantLog p.fromUser {
+  border-radius: 15px 15px 4px 15px;
+  background: linear-gradient(115deg, #7351df, #5534ba);
+}
+.assistantLog p strong {
+  font-size: 11px;
+  opacity: 0.82;
+}
+.coachHello {
+  font-weight: 600;
+  font-size: 15px;
+  letter-spacing: -0.3px;
+}
+.photoInsight {
+  display: grid;
+  gap: 10px;
+}
+.sceneSummary {
+  display: flex;
+  gap: 11px;
+  align-items: center;
+}
+.sceneSummary img {
+  width: 59px;
+  height: 49px;
+  object-fit: cover;
+  border-radius: 10px;
+}
+.sceneSummary strong {
+  font-size: 14px;
+  text-transform: capitalize;
+}
+.sceneSummary small {
+  display: block;
+  font-size: 12px;
+}
+.insightCard {
+  display: grid;
+  gap: 6px;
+  background: linear-gradient(132deg, var(--soft), var(--panel));
+  border: 1px solid var(--line);
+  padding: 10px 12px;
+  border-radius: 15px;
+  font-size: 13px;
+  line-height: 1.45;
+}
+.insightNav,
+.chatHistoryActions {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+}
+.insightNav > svg {
+  color: #8560ed;
+}
+.insightNav strong {
+  flex: 1;
+  margin-left: 4px;
+  letter-spacing: -0.2px;
+  font-size: 14px;
+}
+.photoStudio .floatingChat .previewOne {
+  padding: 0;
+  background: none;
+  color: var(--purple);
+  min-height: 26px;
+  justify-self: start;
+  font-weight: 650;
+}
+.photoStudio .floatingChat .improve {
+  width: 100%;
+  background: linear-gradient(113deg, #784ee4, #5434c0);
+  min-height: 41px;
+  border: 0;
+  border-radius: 12px;
+}
+.questionChips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.photoStudio .floatingChat .questionChips button {
+  font-size: 12px;
+  border: 1px solid var(--line);
+  font-weight: 500;
+  background: var(--panel);
+  border-radius: 18px;
+  padding: 6px 10px;
+  min-height: 30px;
+  gap: 3px;
+  text-align: left;
+}
+.questionChips svg {
+  color: #8b6ade;
+}
+.photoStudio .floatingChat .questionChips button:hover {
+  border-color: #9370ed;
+  background: var(--soft);
+}
+.floatingChat .assistantBox form {
+  display: grid;
+  gap: 3px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  padding: 7px;
+  box-shadow: 0 2px 8px #38267608;
+}
+.floatingChat .assistantBox form:focus-within {
+  border-color: #9875ed;
+  box-shadow: 0 0 0 3px #8966ff16;
+}
+.floatingChat .assistantBox .chatDraft textarea {
+  resize: none;
+  min-height: 48px;
+  height: 48px;
+  font-size: 13px;
+  line-height: 18px;
+  padding: 6px;
+  border: none;
+  outline: none;
+  background: transparent;
+}
+.photoStudio .floatingChat .composerActions {
+  display: flex;
+  gap: 4px;
+}
+.photoStudio .floatingChat .composerActions .assistantPrimary {
+  margin-left: auto;
+  flex: 0 0 auto;
+  min-height: 34px;
+  border-radius: 11px;
+  padding: 7px 14px;
+}
+.chatHistoryActions small {
+  flex: 1;
+}
+.chatHistoryActions {
+  margin-top: -5px;
+}
+.chatCompare {
+  display: flex;
+  gap: 8px;
+}
+.photoStudio .floatingChat .chatCompare button {
+  display: grid;
+  flex: 1;
+  gap: 5px;
+  border: 1px solid var(--line);
+  padding: 4px 4px 7px;
+  font-size: 11px;
+  background: var(--panel);
+  color: var(--ink);
+}
+.chatCompare img {
+  width: 100%;
+  height: 92px;
+  object-fit: contain;
+  border-radius: 7px;
+  background: var(--soft);
+}
+.photoStudio .floatingChat .chatCompare button[aria-pressed="true"] {
+  border-color: #885ef2;
+  background: var(--soft);
+}
+.photoStudio .floatingChat .assistantReview button {
+  font-size: 12px;
+  padding: 6px 9px;
+}
+@media (max-width: 1000px) {
+  .photoStudio .desk:has(.floatingChat:not([hidden])) {
+    grid-template-columns: 96px minmax(0, 1fr) 350px;
+  }
+  .photoStudio .desk .panel.floatingChat {
+    width: 355px;
+  }
+}
+@media (max-width: 850px) {
+  .photoStudio .desk:has(.floatingChat:not([hidden])) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .photoStudio .desk .panel.floatingChat {
+    width: min(390px, calc(100vw - 20px));
+    padding: 0 12px 8px;
+    max-height: 55dvh;
+  }
+  .floatingChat .assistantBox {
+    gap: 8px;
+  }
+  .floatingChat .chatHeading {
+    padding: 7px 0;
+  }
+  .floatingChat .assistantLog {
+    max-height: 21dvh;
+  }
+  .floatingChat .assistantLog:has(.photoInsight) {
+    max-height: 34dvh;
+  }
+  .floatingChat .questionChips {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: thin;
+  }
+  .floatingChat .questionChips button {
+    white-space: nowrap;
+    flex: none;
+  }
+  .floatingChat .assistantBox .chatDraft textarea {
+    font-size: 16px;
+  }
+  .floatingChat .chatHistoryActions small {
+    font-size: 10px;
+  }
+  .floatingChat .assistantBox:has(.captionEditor) .chatHistoryActions {
+    display: none;
+  }
+  .chatCompare img {
+    height: 59px;
+  }
+}
+
+@media (max-width: 850px) {
+  .photoStudio .desk .panel.floatingChat:has(.photoInsight) {
+    max-height: 67dvh;
+  }
+  .floatingChat .photoInsight {
+    gap: 6px;
+  }
+  .floatingChat .sceneSummary img {
+    height: 36px;
+    width: 44px;
+  }
+  .floatingChat .insightCard {
+    padding: 8px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .floatingChat * {
+    animation: none !important;
+    transition: none !important;
+  }
+}

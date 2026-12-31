@@ -1,3 +1,6 @@
+import { Project } from "./Projects";
+import { Monitor, Visuals, Sequence } from "./VideoTools";
+import { finish } from "./video";
 import SoundPicker from "./SoundPicker";
 import {
   MusicTimeline,
@@ -6,14 +9,17 @@ import {
   readDuration,
 } from "./MusicTimeline";
 import { syncPlayers, appendMix } from "./music.mjs";
-import AudioPicker from "./AudioPicker";
 import { lengthOf, sourceAt, exportRanges } from "./clips.mjs";
 import Timeline from "./Timeline";
 import React, { useRef, useState, useEffect } from "react";
-import { createRoot } from "react-dom/client";
+
 import {
-  Clapperboard,
   Film,
+  Type,
+  Palette,
+  Blend,
+  Image,
+  Sliders,
   Music2,
   RotateCcw,
   CircleHelp,
@@ -27,7 +33,6 @@ import {
   AudioLines,
   Play,
 } from "lucide-react";
-import "./style.css";
 
 function useUrl(file) {
   const [url, set] = useState("");
@@ -41,7 +46,9 @@ function useUrl(file) {
 
 function Upload({ kind, file, change, error }) {
   const video = kind === "video";
-  const types = video ? [".mp4", ".mov"] : [".mp3", ".wav"];
+  const types = video
+    ? [".mp4", ".mov", ".webm"]
+    : [".mp3", ".wav", ".m4a", ".aac"];
   const limit = video ? 5120 : 1024;
   const Icon = video ? Film : Music2;
   function choose(f) {
@@ -88,7 +95,7 @@ function Upload({ kind, file, change, error }) {
           <small>
             {file
               ? (file.size / 1024 ** 2).toFixed(2) + " MiB · Click to change"
-              : (video ? "MP4, MOV" : "MP3, WAV") +
+              : (video ? "MP4, MOV, WebM" : "MP3, WAV, M4A, AAC") +
                 " · Up to " +
                 limit +
                 " MiB"}
@@ -105,13 +112,13 @@ function Upload({ kind, file, change, error }) {
   );
 }
 
-function App() {
-  const [video, V] = useState(null);
-  const [tracks, setTracks] = useState([]);
-  const [original, setOriginal] = useState(1);
+export default function App({ initial }) {
+  const saved = initial?.state;
+  const [video, V] = useState(saved?.video || null);
+  const [tracks, setTracks] = useState(saved?.tracks || []);
+  const [original, setOriginal] = useState(saved?.original ?? 1);
   const [replace, setReplace] = useState(null);
   const [loading, setLoading] = useState(false);
-  const [lastFile, remember] = useState(null);
   const [draft, setDraft] = useState(null);
   const withSong = (clip) =>
     replace
@@ -136,28 +143,43 @@ function App() {
     if (save) {
       setTracks(audible);
       setOriginal(draft.original);
-      setReplace(null);
     }
+    setReplace(null);
     setDraft(null);
   }
-  async function addMusic(file, title, artist) {
+  async function addMusic(file) {
     if (!file) return;
     stop();
     setLoading(true);
     E("");
     try {
+      const title = file.name;
+      if (/\.aac$/i.test(title)) {
+        const data = new FormData();
+        data.append("audio", file);
+        const response = await fetch("/api/audio-preview", {
+          method: "POST",
+          body: data,
+        });
+        if (!response.ok)
+          throw Error(
+            "Cannot prepare AAC audio. Check the file and local FFmpeg installation.",
+          );
+        file = new File([await response.blob()], title.slice(0, -4) + ".m4a", {
+          type: "audio/mp4",
+        });
+      }
       const duration = await readDuration(file);
       const old = tracks.find((c) => c.id === replace);
       const clip = {
         id: newId(),
         file,
-        title: title || file.name,
-        artist,
+        title,
         duration,
         start: 0,
         end: duration,
         offset: old?.offset || 0,
-        volume: old?.volume ?? 1,
+        volume: old?.volume ?? 0.35,
         fadeIn: 0,
         fadeOut: 0,
       };
@@ -172,15 +194,12 @@ function App() {
         editSong({
           clip,
           previous: position,
-          original: tracks.length ? original : 0,
+          original,
         });
-        if (!title) remember(file);
         return;
       }
-      if (!tracks.length) setOriginal(0);
       change(setTracks, next);
       setReplace(null);
-      if (!title) remember(file);
     } catch (e) {
       E(e.message);
     } finally {
@@ -188,23 +207,87 @@ function App() {
     }
   }
   function editTracks(next) {
-    if (!next.length) setOriginal(1);
     if (!next.some((c) => c.id === replace)) setReplace(null);
     change(setTracks, next);
   }
-  const [compression, setCompression] = useState("off");
+  const [compression, setCompression] = useState(saved?.compression || "off");
   const [result, R] = useState(null),
     [busy, B] = useState(false),
     [error, E] = useState("");
-  const preview = useUrl(result || video);
-  const [edit, setEdit] = useState({});
+  const sourceUrl = useUrl(result ? null : video);
+  const preview = result?.url || sourceUrl;
+  const downloadLink = useRef(null);
+  useEffect(() => {
+    if (!result) return;
+    downloadLink.current?.click();
+    return () => URL.revokeObjectURL(result.url);
+  }, [result]);
+  const [edit, setEdit] = useState(saved?.edit || {});
   const [playing, setPlaying] = useState(false);
   const player = useRef(null),
     frame = useRef(null);
 
+  const [tool, T] = useState("Adjust");
   const [position, setPosition] = useState(0);
-  const clips = edit.clips || (edit.video ? [edit.video] : []);
+  const clips = React.useMemo(
+    () => edit.clips || (edit.video ? [edit.video] : []),
+    [edit.clips, edit.video],
+  );
   const total = lengthOf(clips);
+  const [visual, W] = useState(saved?.visual || {}),
+    [progress, G] = useState(null),
+    [rate, speed] = useState(1),
+    [step, Step] = useState(1 / 30);
+  const active = Object.keys(visual).length > 0;
+  const index = Math.max(
+    0,
+    clips.findLastIndex((_, i) => position >= lengthOf(clips.slice(0, i))),
+  );
+  useEffect(() => {
+    if (!video || result) return;
+    let live = true,
+      input;
+    import("mediabunny")
+      .then(async (m) => {
+        if (!live) return;
+        input = new m.Input({
+          source: new m.BlobSource(video),
+          formats: m.ALL_FORMATS,
+        });
+        const track = await input.getPrimaryVideoTrack();
+        const stats = await track.computePacketStats(90);
+        if (live && stats.averagePacketRate > 0)
+          Step(1 / stats.averagePacketRate);
+      })
+      .catch(() => {})
+      .finally(() => input?.dispose());
+    return () => {
+      live = false;
+    };
+  }, [video, result]);
+  async function sequence(extra, speed = 1, reverse = false) {
+    const body = new FormData();
+    body.append("video", video);
+    body.append("ranges", JSON.stringify(clips.map(([a, b]) => [a, b])));
+    if (extra) body.append("extra", extra);
+    body.append("speed", speed);
+    body.append("reverse", reverse);
+    const r = await fetch("/api/sequence", { method: "POST", body });
+    if (!r.ok) throw Error((await r.json()).detail || "Cannot join clips");
+    return new File([await r.blob()], "sequence.mp4", { type: "video/mp4" });
+  }
+  async function assemble(...args) {
+    stop();
+    B(true);
+    try {
+      change(V, await sequence(...args));
+      W({ ...visual, local: undefined });
+    } catch (e) {
+      E(e.message);
+    } finally {
+      B(false);
+    }
+  }
   function seek(time, next = clips) {
     stop();
     setPosition(time);
@@ -230,7 +313,9 @@ function App() {
       old[key] ? old : { ...old, [key]: duration, [kind]: [0, duration] },
     );
   }
-  function update(patch, time) {
+  function update(patch, time, local) {
+    if (patch.clips && (visual.local || local))
+      W({ ...visual, local: local || {} });
     stop();
     setEdit((old) => ({ ...old, ...patch }));
     if (time != null) seek(time, patch.clips || clips);
@@ -243,6 +328,8 @@ function App() {
     const v = player.current;
     activate();
     v.volume = originalLevel;
+    v.playbackRate = rate;
+    players.current.forEach((p) => (p.audio.playbackRate = rate));
     const [start, end] = range || [
       position >= total - 0.001 ? 0 : position,
       total,
@@ -309,6 +396,7 @@ function App() {
   function change(set, value) {
     stop();
     if (set === V || set === R) setPosition(0);
+    if (set === V) W({});
     if (set === V)
       setEdit((old) => ({
         ...old,
@@ -329,17 +417,18 @@ function App() {
     B(true);
     E("");
     const body = new FormData();
-    body.append("video", video);
-    appendMix(body, tracks, original);
-    if (clips.length) {
-      const { start, end, cuts } = exportRanges(clips);
-      body.append("start", start);
-      if (end !== edit.vd) body.append("end", end);
-      body.append("cuts", JSON.stringify(cuts));
-    }
-    body.append("compression", compression);
-
     try {
+      const reorder = clips.some(([a], i) => i > 0 && a < clips[i - 1][1]);
+      body.append("video", reorder ? await sequence() : video);
+      appendMix(body, tracks, original);
+      if (clips.length && !reorder) {
+        const { start, end, cuts } = exportRanges(clips);
+        body.append("start", start);
+        if (end !== edit.vd) body.append("end", end);
+        body.append("cuts", JSON.stringify(cuts.filter(([a, b]) => b > a)));
+      }
+      body.append("compression", compression);
+
       const response = await fetch("/api/replace", { method: "POST", body });
       if (
         !response.ok ||
@@ -352,7 +441,13 @@ function App() {
             : "Export failed. Check the files and FastAPI server.",
         );
       }
-      R(await response.blob());
+      let mp4 = await response.blob();
+      if (active) {
+        G(0);
+        mp4 = await finish(mp4, visual, clips, G,video);
+      }
+      if (!mp4.size) throw Error("The export was empty. Please try again.");
+      R({ url: URL.createObjectURL(mp4), size: mp4.size });
     } catch (e) {
       E(
         e instanceof TypeError
@@ -361,41 +456,35 @@ function App() {
       );
     } finally {
       B(false);
+      G(null);
     }
   }
   return (
     <>
-      <header>
-        <nav>
-          <b>
-            <span className="logo">
-              <Clapperboard size={23} />
-            </span>
-            Framista
-          </b>
-          <button onClick={() => document.querySelector("dialog").showModal()}>
-            <CircleHelp size={17} />
-            How it works
-          </button>
-        </nav>
-      </header>
-      <main>
+      <main className="videoDesk">
         <div className="intro">
           <div>
             <h1>Video editor</h1>
-            <p>Cut your video and choose its soundtrack.</p>
+            <p>Edit footage, style clips and mix sound.</p>
           </div>
+          <button
+            style={{ marginLeft: "auto", marginRight: 8 }}
+            onClick={() => document.querySelector("dialog").showModal()}
+          >
+            <CircleHelp />
+            Guide
+          </button>
           <button
             disabled={busy || loading}
             onClick={() => {
               setPosition(0);
               setEdit({});
               V(null);
+              W({});
               setDraft(null);
               setTracks([]);
               setOriginal(1);
               setReplace(null);
-              remember(null);
               setCompression("off");
               change(R, null);
             }}
@@ -404,7 +493,51 @@ function App() {
             Reset
           </button>
         </div>
-        <div className="grid">
+        {(video || tracks.length > 0) && (
+          <Project
+            type="video"
+            initial={initial}
+            state={{ video, tracks, original, compression, edit, visual }}
+          />
+        )}
+        <div
+          className={
+            "grid" + (edit.video && !draft && !result ? " editing" : "")
+          }
+        >
+          {edit.video && !draft && !result && (
+            <aside className="railTools">
+              {[
+                [Film, "Media"],
+                [Music2, "Audio"],
+                [Type, "Layers"],
+                [Sliders, "Adjust"],
+                [Palette, "Filters"],
+                [Blend, "Motion"],
+                [Image, "Background"],
+              ].map(([Icon, k]) => (
+                <button
+                  key={k}
+                  disabled={busy || loading}
+                  onClick={() => {
+                    if (k === "Media" || k === "Audio") {
+                      document
+                        .getElementById(k === "Media" ? "video" : "audio")
+                        .click();
+                      return;
+                    }
+                    T(k);
+                    const d = document.querySelector(".grid details.tools");
+                    d.open = true;
+                    d.scrollIntoView({ block: "nearest" });
+                  }}
+                >
+                  <Icon size={19} />
+                  {k}
+                </button>
+              ))}
+            </aside>
+          )}
           <section>
             <h2>
               <MonitorPlay />
@@ -420,6 +553,15 @@ function App() {
               </small>
             </h2>
             <div className="screen">
+              {!result && active && edit.video && (
+                <Monitor source={video}
+                  player={player}
+                  clips={clips}
+                  s={visual}
+                  position={position}
+                  fail={E}
+                />
+              )}
               {preview ? (
                 <video
                   key={preview}
@@ -439,7 +581,7 @@ function App() {
                     E(
                       "Preview unavailable in this browser. " +
                         (result
-                          ? "Download the MP4 to play locally."
+                          ? "Download the file to play locally."
                           : "You can still try exporting."),
                     )
                   }
@@ -456,6 +598,27 @@ function App() {
                 </button>
               )}
             </div>
+            {!draft && !result && edit.video && !busy && (
+              <Sequence
+                visual={visual}
+                {...{
+                  clips,
+                  position,
+                  total,
+                  edit,
+                  update,
+                  seek,
+                  index,
+                  rate,
+                  step,
+                }}
+                speed={(n) => {
+                  stop();
+                  speed(n);
+                }}
+                assemble={assemble}
+              />
+            )}
             {draft ? (
               <SoundPicker
                 draft={draft}
@@ -471,7 +634,7 @@ function App() {
                 <div className="note">
                   <Info size={17} />
                   {result
-                    ? "Preview the finished MP4 here before downloading."
+                    ? "Your file downloads automatically. You can preview it here."
                     : video
                       ? "Drag the handles, then apply Trim or Cut before exporting."
                       : "Upload a video to preview it here."}
@@ -483,6 +646,7 @@ function App() {
                 ) : (
                   edit.video && (
                     <Timeline
+                      local={visual.local}
                       edit={edit}
                       busy={busy}
                       update={update}
@@ -508,6 +672,7 @@ function App() {
                     replace={(id) => {
                       stop();
                       setReplace(id);
+                      document.getElementById("audio").click();
                     }}
                   />
                 )}
@@ -525,17 +690,34 @@ function App() {
               change={(v) => change(V, v)}
               error={E}
             />
-            <AudioPicker
-              choose={addMusic}
-              playing={playing}
-              stop={stop}
-              busy={busy}
-              replace={replace}
-              cancel={() => setReplace(null)}
-              lastFile={lastFile}
-            >
-              <Upload kind="audio" file={null} change={addMusic} error={E} />
-            </AudioPicker>
+            {!result && edit.video && (
+              <Visuals
+                tool={tool}
+                T={T}
+                {...{ total, index }}
+                s={visual}
+                set={(patch) => {
+                  stop();
+                  E("");
+                  W(patch ? { ...visual, ...patch } : {});
+                }}
+              />
+            )}
+            <h3 className="backgroundLabel">Background music</h3>
+            {replace && (
+              <div className="replaceNotice">
+                Replacing {tracks.find((c) => c.id === replace)?.title}
+                <button onClick={() => setReplace(null)}>Cancel</button>
+              </div>
+            )}
+            <Upload kind="audio" file={null} change={addMusic} error={E} />
+            {tracks.length > 0 && (
+              <ul className="localFiles">
+                {tracks.map((c) => (
+                  <li key={c.id}>{c.title}</li>
+                ))}
+              </ul>
+            )}
             {loading && <p role="status">Reading audio...</p>}
             {tracks.length > 0 && (
               <p className="warning">
@@ -579,9 +761,16 @@ function App() {
             </div>
             {error && <p role="alert">{error}</p>}
             {result ? (
-              <a className="primary" href={preview} download="framista.mp4">
+              <a
+                ref={downloadLink}
+                className="primary"
+                href={preview}
+                download={
+                  visual.format === "WebM" ? "framista.webm" : "framista.mp4"
+                }
+              >
                 <Download size={18} />
-                Download MP4
+                Download again
               </a>
             ) : (
               <button
@@ -592,11 +781,11 @@ function App() {
                 {busy ? (
                   <>
                     <LoaderCircle className="spin" />
-                    Processing…
+                    Processing {progress != null ? progress + "%" : "..."}
                   </>
                 ) : (
                   <>
-                    Export MP4 <ArrowRight size={18} />
+                    Export {visual.format || "MP4"} <ArrowRight size={18} />
                   </>
                 )}
               </button>
@@ -613,10 +802,9 @@ function App() {
         <h2>How it works</h2>
         <ol>
           <li>
-            Upload a video. To replace its sound, upload audio or open Library,
-            preview a track and select Add to video. Slide the waveform to
-            select a section, preview it with your video, then choose Done. The
-            first song mutes the original audio. Restore it from the mixer.
+            Upload a video and choose a local audio file. Slide the waveform to
+            select the part you want, preview it, then choose Done. Use the
+            mixer to adjust or mute the original audio.
           </li>
           <li>
             Click the filmstrip to seek. Drag the handles or enter seconds and
@@ -628,16 +816,15 @@ function App() {
             distortion.
           </li>
           <li>
-            Choose Export MP4. Short tracks end in silence and longer tracks are
-            trimmed. Replacement audio plays continuously across cuts.
+            Choose Export. Music plays across video cuts and stops at the end of
+            the edited video.
           </li>
           <li>
-            Play the result and download your MP4 before resetting or changing
-            settings.
+            Your file downloads automatically. Preview it here or choose
+            Download again.
           </li>
         </ol>
       </dialog>
     </>
   );
 }
-createRoot(document.getElementById("root")).render(<App />);

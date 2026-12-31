@@ -1,4 +1,8 @@
+from contextlib import asynccontextmanager
 from typing import Literal
+import asyncio
+from threading import Lock, Event
+from fastapi import Request
 import shutil
 import subprocess
 import tempfile
@@ -8,11 +12,44 @@ from fastapi import FastAPI, Form, HTTPException, UploadFile
 from fastapi.responses import FileResponse, Response
 from pydantic import BaseModel, Field, TypeAdapter, ValidationError
 
-from jamendo import router as jamendo_router
-from media import InvalidMedia, replace_audio, probe, run
+import llm_service
+from planner import router as planner_router
+from voice import router as voice_router
+from scene import router as scene_router
+from media import InvalidMedia, replace_audio, probe, run, interval
 
-app = FastAPI(title="Framista")
-app.include_router(jamendo_router)
+@asynccontextmanager
+async def lifespan(app):
+    try:
+        await asyncio.to_thread(llm_service.initialize)
+    except (OSError, RuntimeError, ImportError, ValueError):
+        llm_service.logger.exception(
+            "Local LLM unavailable. Check assistant dependencies and model path."
+        )
+    yield
+
+
+app = FastAPI(title="Framista", lifespan=lifespan)
+
+
+@app.get("/api/ai/health")
+async def ai_health(response: Response):
+    status = llm_service.health()
+    response.headers["Cache-Control"] = "no-store"
+    if status["provider"] == "openai-compatible":
+        status["status"] = "remote-unverified"
+    elif status["loaded"]:
+        status["status"] = "ready"
+    else:
+        response.status_code = 503
+        status["status"] = "unavailable"
+    return status
+
+
+app.include_router(voice_router)
+app.include_router(planner_router)
+app.include_router(scene_router)
+AUDIO_TYPES = (".mp3", ".wav", ".m4a", ".aac")
 
 
 class Export(FileResponse):
@@ -48,11 +85,31 @@ class MusicClip(BaseModel):
     fadeOut: float = Field(ge=0, le=86400)
 
 
+@app.post("/api/audio-preview", response_class=FileResponse)
+def audio_preview(audio: UploadFile):
+    # ADTS has no seek index. Wrap the original AAC packets in a seekable M4A.
+    folder = Path(tempfile.mkdtemp(prefix="framista-preview-"))
+    try:
+        path = save(audio, folder, "audio", (".aac",), 1024)
+        output = folder / "preview.m4a"
+        run("ffmpeg", "-nostdin", "-v", "error", "-protocol_whitelist", "file",
+            "-f", "aac", "-i", path, "-map", "0:a:0", "-c:a", "copy",
+            "-bsf:a", "aac_adtstoasc", output)
+        return Export(output, media_type="audio/mp4")
+    except Exception as exc:
+        shutil.rmtree(folder, ignore_errors=True)
+        if isinstance(exc, subprocess.SubprocessError):
+            raise HTTPException(422, "Cannot read this AAC file.") from exc
+        if isinstance(exc, OSError):
+            raise HTTPException(503, "Check local FFmpeg and disk space.") from exc
+        raise
+
+
 @app.post("/api/waveform")
 def waveform(audio: UploadFile):
     with tempfile.TemporaryDirectory(prefix="framista-wave-") as folder:
         try:
-            path = save(audio, Path(folder), "audio", (".mp3", ".wav"), 1024)
+            path = save(audio, Path(folder), "audio", AUDIO_TYPES, 1024)
             _, duration = probe(path, "audio")
             if duration > 86400:
                 raise InvalidMedia("Track exceeds 24 hours.")
@@ -83,10 +140,10 @@ def replace(video: UploadFile, audio: UploadFile | None = None,
         if (len(clips) > 24 or len(music) > 12 or (audio and music)
                 or {clip.source for clip in clips} != set(range(len(music)))):
             raise HTTPException(422, "Invalid music sources or too many clips.")
-        sources = [save(file, folder, f"music{i}", (".mp3", ".wav"), 1024)
+        sources = [save(file, folder, f"music{i}", AUDIO_TYPES, 1024)
                    for i, file in enumerate(music)]
-        source = save(video, folder, "video", (".mp4", ".mov"), 5120)
-        track = save(audio, folder, "audio", (".mp3", ".wav"), 1024) if audio else None
+        source = save(video, folder, "video", (".mp4", ".mov", ".webm"), 5120)
+        track = save(audio, folder, "audio", AUDIO_TYPES, 1024) if audio else None
         output = folder / "framista.mp4"
         mode = replace_audio(source, track, volume, output, start, end, cuts, audio_start, audio_end,
                              compression=compression, music=sources, clips=clips, original=original)
@@ -105,3 +162,86 @@ def replace(video: UploadFile, audio: UploadFile | None = None,
         if isinstance(exc, OSError):
             raise HTTPException(500, "Could not save the export. Check available disk space.") from exc
         raise
+
+
+@app.post("/api/sequence", response_class=FileResponse)
+def sequence(video: UploadFile, ranges: str = Form(max_length=4096),
+             extra: UploadFile | None = None, speed: float = Form(1, ge=.5, le=2),
+             reverse: bool = Form(False)):
+    folder = Path(tempfile.mkdtemp(prefix="framista-"))
+    try:
+        try:
+            parts = TypeAdapter(list[tuple[float, float]]).validate_json(ranges)
+        except ValidationError as exc:
+            raise InvalidMedia("Invalid sequence.") from exc
+        if not 1 <= len(parts) <= 32:
+            raise InvalidMedia("Use 1 to 32 clips.")
+        inputs = ["ffmpeg", "-nostdin", "-v", "error"]
+        graph, labels = [], []
+        streams = []
+        for i, upload in enumerate([video, extra] if extra else [video]):
+            path = save(upload, folder, f"clip{i}", (".mp4", ".mov", ".webm"), 5120)
+            streams.append(probe(path, "video"))
+            inputs += ["-protocol_whitelist", "file", "-i", path]
+        first, duration = streams[0]
+        spans = [(0, *interval(a, b, duration)) for a, b in parts]
+        if extra:
+            spans.append((1, 0, streams[1][1]))
+        length = sum(b-a for _, a, b in spans)
+        if length > 86400 or (reverse and length > 15):
+            raise InvalidMedia("Reverse supports up to 15 seconds. Other sequences support 24 hours.")
+        w, h = (2 * ((first[k]+1)//2) for k in ("width", "height"))
+        for j, (i, a, b) in enumerate(spans):
+            graph.append(f"[{i}:v]trim=start={a}:end={b},setpts=PTS-STARTPTS,"
+                         f"scale={w}:{h}:force_original_aspect_ratio=decrease,"
+                         f"pad={w}:{h}:(ow-iw)/2:(oh-ih)/2,setsar=1,format=yuv420p[v{j}]")
+            sound = (f"[{i}:a]atrim=start={a}:end={b},asetpts=PTS-STARTPTS,apad"
+                     if streams[i][0]["has_audio"] else "anullsrc=r=48000:cl=stereo")
+            graph.append(f"{sound},atrim=duration={b-a},aformat=sample_rates=48000:channel_layouts=stereo[a{j}]")
+            labels.append(f"[v{j}][a{j}]")
+        graph.append("".join(labels) + f"concat=n={len(spans)}:v=1:a=1[video][audio]")
+        graph.append("[video]" + ("reverse," if reverse else "") + f"setpts=PTS/{speed}[out]")
+        graph.append("[audio]" + ("areverse," if reverse else "") + f"atempo={speed}[sound]")
+        output = folder / "sequence.mp4"
+        run(*inputs, "-filter_complex", ";".join(graph), "-map", "[out]", "-map", "[sound]",
+            "-vsync", "vfr", "-c:v", "libx264", "-preset", "veryfast", "-crf", "17", "-c:a", "aac", output)
+        return Export(output, media_type="video/mp4", filename=output.name)
+    except Exception as exc:
+        shutil.rmtree(folder, ignore_errors=True)
+        if isinstance(exc, (InvalidMedia, subprocess.SubprocessError)):
+            raise HTTPException(422, str(exc) if isinstance(exc, InvalidMedia) else "Sequence processing failed.") from exc
+        raise
+
+
+photo_slot = Lock()
+
+
+@app.post("/api/photo/{action}")
+async def edit_photo(request: Request, action: Literal["hair", "locate", "select", "person", "foreground", "sky", "remove", "heal", "upscale"],
+               target: str = Form("", max_length=40),
+               position: Literal["single","left","right","middle","all","keep","tap"] = Form("single"),
+               image: UploadFile = ..., mask: UploadFile | None = None,
+               x: float = Form(0.5, ge=0, le=1), y: float = Form(0.5, ge=0, le=1)):
+    if not photo_slot.acquire(blocking=False):
+        raise HTTPException(429, "The photo engine is busy. Try again shortly.")
+    try:
+        from photo_ai import process
+        cancelled = Event()
+        task = asyncio.create_task(asyncio.to_thread(process, action, image, mask, x, y, cancelled, target, position))
+        while not task.done():
+            await asyncio.wait([task], timeout=0.2)
+            if await request.is_disconnected():
+                cancelled.set()
+        return Response(await task, media_type="image/png")
+    except InterruptedError:
+        return Response(status_code=499)
+    except HTTPException:
+        raise
+    except ImportError:
+        raise HTTPException(503, "Install backend/photo-requirements.txt to enable photo AI.")
+    except Exception:
+        import logging
+        logging.exception("Photo processing failed")
+        raise HTTPException(503, "Photo processing failed. Check backend/download_models.py and server logs.")
+    finally:
+        photo_slot.release()

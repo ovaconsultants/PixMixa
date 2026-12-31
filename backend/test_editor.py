@@ -30,6 +30,29 @@ class EditorTest(unittest.TestCase):
             self.assertEqual(command[seek+1:seek+4], ("60", "-t", "20"))
             self.assertIn("gte(t,5.000000000)", command[command.index("-vf")+1])
 
+    def test_sequence(self):
+        with tempfile.TemporaryDirectory() as folder, TestClient(app) as client:
+            src = Path(folder, "a.mp4")
+            run("ffmpeg", "-v", "error", "-f", "lavfi", "-i",
+                "color=blue:s=160x90:d=2", "-an", "-c:v", "libx264", src)
+            files = {"video": ("a.mp4", src.read_bytes())}
+            for data, append, expected in [
+                ({"ranges": "[[1,2],[0,1],[1,2]]"}, False, 3),
+                ({"ranges": "[[0,1]]", "reverse": "true"}, True, 3),
+                ({"ranges": "[[0,1]]", "speed": "0.5"}, False, 2),
+            ]:
+                response = client.post("/api/sequence", data=data,
+                    files={**files, **({"extra": files["video"]} if append else {})})
+                self.assertEqual(response.status_code, 200, response.content[:100])
+                dest = Path(folder, "joined.mp4")
+                dest.write_bytes(response.content)
+                actual = float(run("ffprobe", "-v", "error", "-show_entries",
+                    "format=duration", "-of", "csv=p=0", dest).stdout)
+                self.assertAlmostEqual(actual, expected, delta=.12)
+            for invalid in ["[]", "[[0,3]]", "[[1,0]]", "abc"]:
+                response = client.post("/api/sequence", data={"ranges": invalid}, files=files)
+                self.assertEqual(response.status_code, 422)
+
     def test_export(self):
         with tempfile.TemporaryDirectory() as folder, TestClient(app) as client:
             for ext, codec, track, length, mode in [
@@ -184,3 +207,34 @@ class EditorTest(unittest.TestCase):
             self.assertEqual(client.post("/api/replace", files=files, data=data).status_code, 422)
             wave = client.post("/api/waveform", files={"audio":files[1][1]})
             self.assertTrue(wave.content.startswith(b"\x89PNG"))
+
+    def test_local_aac_and_m4a(self):
+        with tempfile.TemporaryDirectory() as folder, TestClient(app) as client:
+            video = Path(folder, "video.mp4")
+            run("ffmpeg", "-f", "lavfi", "-i", "color=s=160x120:d=2", "-c:v", "libx264", video)
+            for ext in ("aac", "m4a"):
+                with self.subTest(ext=ext):
+                    path = Path(folder, "tone." + ext)
+                    run("ffmpeg", "-f", "lavfi", "-i", "sine=660:d=2", "-c:a", "aac", path)
+                    track = (path.name, path.read_bytes())
+                    if ext == "aac":
+                        response = client.post("/api/audio-preview", files={"audio": track})
+                        self.assertEqual(response.status_code, 200, response.content[:100])
+                        self.assertEqual(response.headers["content-type"], "audio/mp4")
+                        track = ("preview.m4a", response.content)
+                    wave = client.post("/api/waveform", files={"audio": track})
+                    self.assertTrue(wave.content.startswith(b"\x89PNG"))
+                    clip = dict(source=0, offset=0.5, start=0.25, end=1.25,
+                                volume=0.35, fadeIn=0.1, fadeOut=0.1)
+                    response = client.post("/api/replace",
+                                           files={"video": (video.name, video.read_bytes()), "music": track},
+                                           data={"mix": json.dumps([clip])})
+                    self.assertEqual(response.status_code, 200, response.content[:100])
+                    output = Path(folder, "output.mp4")
+                    output.write_bytes(response.content)
+                    samples = array.array("h", run("ffmpeg", "-i", output, "-ac", "1",
+                                                   "-ar", "8000", "-f", "s16le", "-").stdout)
+                    self.assertAlmostEqual(len(samples)/8000, 2, delta=0.06)
+                    self.assertLess(max(map(abs, samples[:3000])), 10)
+                    self.assertGreater(max(samples[6000:9000]), 100)
+                    self.assertLess(max(map(abs, samples[13000:])), 10)

@@ -637,103 +637,11 @@ section:fullscreen .screen {
   line-height: 1.5;
 }
 
-.picker {
-  margin: 14px 0;
-  min-width: 0;
-}
-.sources {
-  display: flex;
-  gap: 4px;
-  background: #f0eff9;
-  border-radius: 12px;
-  padding: 4px;
-  margin-bottom: 12px;
-}
-.sources button {
-  flex: 1;
-  justify-content: center;
-  border-radius: 9px;
-}
-.sources button[aria-pressed="true"] {
-  color: var(--purple);
-  background: white;
-  box-shadow: 0 1px 5px #26244715;
-}
-.picker small {
-  display: block;
-  color: #65677d;
-  line-height: 1.45;
-}
-.picker input[type="search"] {
-  width: 100%;
-  border: 1px solid #dedfea;
-  border-radius: 9px;
-  padding: 10px;
-  margin: 12px 0 4px;
-}
-.trackList {
-  max-height: 290px;
-  overflow: auto;
-}
-.trackRow {
-  border-bottom: 1px solid #edeef6;
-  padding: 12px 2px 4px;
-}
-.trackRow strong {
-  display: block;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-size: 14px;
-}
-.trackRow > div {
-  display: flex;
-  gap: 16px;
-  align-items: center;
-}
-.trackRow button:nth-child(2) {
-  color: var(--purple);
-}
-.trackRow button:nth-child(3) {
-  margin-left: auto;
-}
-
-.filters,
 .seconds {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 6px;
   margin: 6px 0 12px;
-}
-.filters select {
-  width: 100%;
-  min-width: 0;
-  font: inherit;
-  font-size: 13px;
-  padding: 9px 3px;
-  color: #443687;
-  background: #f6f4ff;
-  border: 1px solid #e7e3ff;
-  border-radius: 8px;
-}
-.picker a {
-  color: #533cac;
-}
-.picker .trackList {
-  margin-top: 10px;
-  max-height: 345px;
-}
-.trackRow small {
-  margin-top: 3px;
-}
-.trackRow button:nth-child(2) {
-  margin-left: auto;
-  background: #f0ecff;
-  padding: 7px 11px;
-  border-radius: 9px;
-}
-.trackRow button:nth-child(3) {
-  margin-left: 0;
 }
 .replaceNotice {
   display: flex;
@@ -982,90 +890,19 @@ section:fullscreen .screen {
     font-size: 12px;
   }
 }
-.songTools {
-  display: flex;
-  align-items: center;
-  gap: 18px;
+
+.backgroundLabel {
+  font-size: 15px;
+  margin: 22px 0 12px;
 }
-.songTools button {
-  color: var(--purple);
-}
-.songFilters summary {
-  font-size: 13px;
-  color: #625c78;
-  cursor: pointer;
-  padding: 5px 0;
-}
-.picker > small {
-  white-space: normal;
-  margin-top: 10px;
-}
-.noSongs {
-  display: grid;
-  gap: 12px;
-  padding: 14px 0;
-  color: #56516b;
-  font-size: 14px;
+.localFiles {
+  margin: 12px 0;
+  padding: 0;
+  list-style: none;
   overflow-wrap: anywhere;
+  font-size: 14px;
+  color: #51419c;
 }
-.pickSong {
-  position: relative;
-  justify-content: center;
-  background: var(--purple);
-  color: white;
-  border-radius: 10px;
-  padding: 12px;
-  font-weight: 600;
-  cursor: pointer;
-}
-.pickSong:focus-within {
-  outline: 2px solid #4831a5;
-  outline-offset: 2px;
-}
-.pickSong input[type="file"] {
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  cursor: pointer;
-}
-.songInfo {
-  margin-top: 12px;
-}
-.songInfo small {
-  white-space: normal;
-  margin-top: 6px;
-}
-.onlineTag {
-  float: right;
-  font-size: 11px;
-  color: #5740ab;
-  background: #f0edff;
-  padding: 2px 6px;
-  border-radius: 6px;
-  margin-left: 5px;
-}
-.jamendo form {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-.jamendo small {
-  white-space: normal;
-}
-.jamendo .trackRow > div {
-  flex-wrap: wrap;
-  gap: 10px;
-  font-size: 13px;
-}
-.jamendo .pickSong {
-  font-size: 13px;
-}
-.sources button {
-  gap: 4px;
-  min-width: 0;
-}
-@media (max-width: 480px) {
-  .sources svg {
-    display: none;
-  }
+.replaceNotice {
+  overflow-wrap: anywhere;
 }

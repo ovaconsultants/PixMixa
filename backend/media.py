@@ -22,7 +22,9 @@ def probe(path: Path, kind: str):
         ).stdout)
         fmt = info["format"]
         container = fmt["format_name"].split(",")[0]
-        expected = "mov" if kind == "video" else path.suffix[1:]
+        expected = "mov" if kind == "video" or path.suffix == ".m4a" else path.suffix[1:]
+        if path.suffix == ".webm" and kind == "video":
+            expected = "matroska"
         if container != expected:
             raise InvalidMedia(f"Unexpected {kind} format. Check the file extension.")
         stream = next(s for s in info["streams"] if s["codec_type"] == kind

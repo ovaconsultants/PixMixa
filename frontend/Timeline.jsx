@@ -131,6 +131,7 @@ function Filmstrip({ src, clips, total }) {
 }
 
 function Editor({
+  local,
   edit,
   clips,
   position,
@@ -148,7 +149,7 @@ function Editor({
   const full = start === 0 && end === total;
   const pct = (t) => (100 * t) / total + "%";
   const { past = [], future = [] } = edit;
-  const snapshot = { clips, selection, position };
+  const snapshot = { clips, selection, position, local };
   const drag = useRef(null);
   const cut = editClips(clips, selection, "cut");
   const gap = Math.min(0.05, total);
@@ -162,9 +163,31 @@ function Editor({
   function apply(action) {
     const next = action === "trim" ? editClips(clips, selection, action) : cut;
     const t = action === "trim" ? 0 : Math.min(start, lengthOf(next));
+    const mapped = {};
+    let i = 0,
+      offset = 0;
+    const ranges =
+      action === "trim"
+        ? [[start, end]]
+        : [
+            [0, start],
+            [end, total],
+          ];
+    for (const [from, to] of ranges) {
+      offset = 0;
+      clips.forEach(([a, b], j) => {
+        const duration = b - a;
+        if (Math.min(offset + duration, to) - Math.max(offset, from) > 1e-7) {
+          if (local?.[j]) mapped[i] = local[j];
+          i++;
+        }
+        offset += duration;
+      });
+    }
     update(
       { clips: next, selection: null, past: [...past, snapshot], future: [] },
       t,
+      local ? mapped : undefined,
     );
   }
   function restore(undo) {
@@ -178,6 +201,7 @@ function Editor({
         future: undo ? [...future, snapshot] : future.slice(0, -1),
       },
       next.position,
+      next.local,
     );
   }
   function pointer(e) {

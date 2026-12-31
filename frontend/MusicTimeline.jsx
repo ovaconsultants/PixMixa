@@ -3,13 +3,12 @@ import { Range, stamp } from "./Timeline";
 import { split } from "./music.mjs";
 import { Scissors, Trash2, RefreshCw } from "lucide-react";
 
-let serial = 0;
-export const newId = () => ++serial;
+export const newId = () => crypto.randomUUID();
 
 export function readDuration(file) {
   return new Promise((resolve, reject) => {
     const el = new Audio();
-    const src = typeof file === "string" ? file : URL.createObjectURL(file);
+    const src = URL.createObjectURL(file);
     const timeout = setTimeout(() => finish(false), 15000);
     function finish(ok) {
       clearTimeout(timeout);
@@ -17,12 +16,12 @@ export function readDuration(file) {
       el.onloadedmetadata = el.onerror = null;
       el.removeAttribute("src");
       el.load();
-      if (typeof file !== "string") URL.revokeObjectURL(src);
+      URL.revokeObjectURL(src);
       if (ok && Number.isFinite(d) && d > 0 && d <= 86400) resolve(d);
       else
         reject(
           Error(
-            "Unable to read this audio file. Choose a playable MP3 or WAV up to 24 hours.",
+            "Unable to read this audio file. Choose a playable MP3, WAV, M4A or AAC up to 24 hours.",
           ),
         );
     }
