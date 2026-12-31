@@ -1,0 +1,8 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "rewrites": [
+    { "source": "/api/:path*", "destination": "https://framista-api.vercel.app/api/:path*" },
+    { "source": "/photo-editor", "destination": "/index.html" },
+    { "source": "/video-editor", "destination": "/index.html" }
+  ]
+}

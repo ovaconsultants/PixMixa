@@ -1,4 +1,6 @@
 import asyncio
+import json
+from pathlib import Path
 import unittest
 from threading import Event
 
@@ -33,6 +35,12 @@ cases = [
 
 
 class PlannerTest(unittest.TestCase):
+    def test_target_ids_match_editor(self):
+        catalog = Path(__file__).resolve().parents[1] / "frontend" / "targets.json"
+        if not catalog.is_file():
+            self.skipTest("Frontend not included in this deployment")
+        self.assertEqual(targets, json.loads(catalog.read_text(encoding="utf-8")))
+
     def test_grounding(self):
         raw = '[["remove","person","right"],["background","gardens"]]'
         self.assertEqual(validate(raw, "remove the right one")[0]["position"], "right")

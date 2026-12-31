@@ -13,6 +13,14 @@ from media import replace_audio, run
 
 
 class EditorTest(unittest.TestCase):
+    def test_api_root(self):
+        client = TestClient(app)
+        response = client.get("/")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["status"], "online")
+        self.assertEqual(client.get("/api/health").json(), response.json())
+        self.assertEqual(client.get(response.json()["docs"]).status_code, 200)
+
     def test_hardware_fallback_and_input_seek(self):
         stream = {"index": 0, "width": 3840, "height": 2160}
         with patch("media.os") as platform, patch("media.probe", return_value=(stream, 90)), \

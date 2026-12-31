@@ -32,6 +32,12 @@ async def lifespan(app):
 app = FastAPI(title="Framista", lifespan=lifespan)
 
 
+@app.get("/")
+@app.get("/api/health")
+async def root():
+    return {"service": "Framista API", "status": "online", "docs": app.docs_url}
+
+
 @app.get("/api/ai/health")
 async def ai_health(response: Response):
     status = llm_service.health()

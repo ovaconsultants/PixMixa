@@ -21,8 +21,7 @@ from llm_service import (
 from pydantic import Field, TypeAdapter, ValidationError
 
 router = APIRouter()
-root = Path(__file__).resolve().parent
-targets = json.loads((root.parent / "frontend/targets.json").read_text())
+targets = json.loads(Path(__file__).with_name("targets.json").read_text(encoding="utf-8"))
 subjects = targets + ["object", "text", "selection", "point", "blemish"]
 Color = Annotated[str, Field(pattern=r"^#[0-9a-fA-F]{6}$")]
 Delta = Annotated[int, Field(ge=-100, le=100)]
