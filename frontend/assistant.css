@@ -664,3 +664,10 @@
     transition: none !important;
   }
 }
+.deviceChoice {
+  display: grid;
+  gap: 6px;
+  padding: 4px;
+  font-size: 14px;
+  line-height: 1.4;
+}

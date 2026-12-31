@@ -92,13 +92,13 @@ async function run() {
     await click("Discard");
     await p.route("**/api/assistant/plan", (route) => route.abort());
     await send("Increase brightness by 12");
-    await p.getByText(/built-in command parser/).waitFor();
+    await p.getByText(/Brightness \+12/).waitFor();
     await button("Apply changes").waitFor();
     assert.ok((await snap()) !== edited);
     await click("Discard");
     assert.ok((await snap()) === edited);
     await send("Invent an entirely new hairstyle");
-    await p.getByText(/language model is unavailable/).waitFor();
+    await p.getByRole("button", { name: /Download Qwen/ }).waitFor();
     await click("Preview adjustments");
     await click("Discard");
     if (process.argv[3]) {

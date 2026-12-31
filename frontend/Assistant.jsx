@@ -43,6 +43,8 @@ export function useAssistant({
   panMode,
 }) {
   const [analysis, analyze] = useAnalysis();
+  const [retryPrompt, offerModel] = useState("");
+  const [plannerMode, setPlannerMode] = useState("");
   const [topic, focusTopic] = useState(""),
     [showAnalysis, showReport] = useState(false);
   const [messages, history] = useState(initial?.state.chat || []);
@@ -163,6 +165,7 @@ export function useAssistant({
     history((prev) => [...prev.slice(-59), { user, text }]);
   }
   function clearConversation() {
+    offerModel("");
     history([]);
     focusTopic("");
     showReport(false);
@@ -171,6 +174,7 @@ export function useAssistant({
     clearAssistantContext();
   }
   function reset() {
+    offerModel("");
     analyze(null);
     focusTopic("");
     showReport(false);
@@ -208,6 +212,7 @@ export function useAssistant({
     file = attachment,
     manualMask = null,
     requested = null,
+    download = false,
   ) {
     if (voice.recording || busy || controller.current) return;
     voice.close();
@@ -215,7 +220,8 @@ export function useAssistant({
     if (!reply && !point) return;
     let prompt = pending?.prompt || reply,
       answers = { ...pending?.answers };
-    message(reply || "Selected a point on the photo", true);
+    offerModel("");
+    if (!download) message(reply || "Selected a point on the photo", true);
     write("");
     showReport(false);
     let baseState = s,
@@ -478,7 +484,7 @@ export function useAssistant({
       if (baseState !== s && baseState.source !== s.source)
         baseImage = await bitmap(baseState.source);
       if (!operations || sceneReply) {
-        const { status, data, local } = await requestPlan(
+        const { status, data, local, device } = await requestPlan(
           {
             prompt: sceneReply
               ? ("Change the background to " + sceneReply).slice(0, 600)
@@ -493,12 +499,16 @@ export function useAssistant({
             history: baseState.assistantHistory || [],
           },
           handle.signal,
+          { download, progress },
         );
-        if (local)
-          message(
-            "The language model is offline. I used the built-in command parser for this request.",
-          );
         handle.signal.throwIfAborted();
+        setPlannerMode(
+          device
+            ? "On-device Qwen"
+            : local || status >= 500
+              ? "Built-in commands"
+              : "",
+        );
         if (
           status === 422 &&
           !sceneReply &&
@@ -508,7 +518,12 @@ export function useAssistant({
         }
         if (status >= 500) {
           if (removalRequest && !pending) return offerSelection();
-          throw new TypeError("Planner unavailable");
+          if (!pending && !sceneReply) offerModel(reply);
+          if (report) focusTopic("recommend");
+          return message(
+            data.detail ||
+              "I couldn’t match this request to a built-in edit. Try a specific change like “increase brightness by 10”, or use Qwen on this device to interpret your message.",
+          );
         }
         if (status >= 400)
           throw Error(
@@ -642,7 +657,7 @@ export function useAssistant({
         if (offline && !operations && report) focusTopic("recommend");
         message(
           offline && !operations
-            ? "The language model is unavailable. You can still preview the measured adjustments, add text or use the editor controls."
+            ? "I couldn’t reach the editing service. Try a suggested adjustment or check the connection."
             : err.message || "Processing failed. Please try again.",
         );
       }
@@ -709,7 +724,7 @@ export function useAssistant({
                     ? "Pixel analysis only"
                     : analysis?.error
                       ? "Analysis unavailable"
-                      : "Photo editor"}
+                      : plannerMode || "Photo editor"}
           </small>
         </h2>
         <button
@@ -757,9 +772,41 @@ export function useAssistant({
         {messages.map(({ user, text }, i) => (
           <p key={i} className={user ? "fromUser" : ""}>
             <strong>{user ? "You" : "Framista"}</strong>
-            {text}
+            {!user &&
+            text.startsWith("The language model is unavailable.") &&
+            messages[i - 1]?.user ? (
+              <>
+                An earlier edit didn’t run.{" "}
+                <button
+                  disabled={locked || busy}
+                  onClick={() => write(messages[i - 1].text)}
+                >
+                  Restore request
+                </button>
+              </>
+            ) : (
+              text
+            )}
           </p>
         ))}
+        {retryPrompt && !locked && (
+          <div className="deviceChoice">
+            <button
+              className="assistantPrimary"
+              disabled={busy}
+              onClick={() =>
+                submit(retryPrompt, null, attachment, null, null, true)
+              }
+            >
+              Download Qwen &amp; retry · 429 MB
+            </button>
+            <small>
+              Optional download from Hugging Face. Runs in this browser and uses
+              local storage when available. Framista checks the proposed edit
+              before previewing it.
+            </small>
+          </div>
+        )}
         {showAnalysis && messages.length > 0 && !locked && (
           <Insight
             key={analysis?.thumb}

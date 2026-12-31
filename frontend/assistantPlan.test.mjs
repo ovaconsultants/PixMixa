@@ -25,6 +25,19 @@ test("planner outages use bounded commands without bypassing validation", async 
     -90,
   );
   assert.equal((await plan("Invent a hairstyle")).status, 503);
+  assert.equal(
+    (await plan("grow Man's hair a bit")).data.operations[0].type,
+    "extend_hair",
+  );
+  assert.equal(
+    (await plan("bring out details")).data.operations[0].key,
+    "Sharpness",
+  );
+  assert.equal(
+    (await plan("what is wrong with the lighting?")).data.operations[0].topic,
+    "lighting",
+  );
+  assert.equal((await plan("don't change my hair")).status, 422);
   api.mock.mockImplementation(async () =>
     Response.json({ detail: "Clarify" }, { status: 422 }),
   );

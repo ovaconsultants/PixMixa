@@ -5,6 +5,35 @@ import { interpret } from "./commands.mjs";
 function browserPlan(prompt) {
   const line = prompt.trim().replace(/[.!?]+$/, "");
   const one = (op) => ({ operations: [op] });
+  const simple = line.replace(/^(?:please |could you |can you )/i, "");
+  if (
+    /^(?:bring out|enhance|improve|define|boost) (?:the )?(?:fine )?details?$/i.test(
+      simple,
+    )
+  )
+    return one({ type: "adjust", key: "Sharpness", value: 10 });
+  if (
+    /^(?:(?:grow|extend|lengthen) (?:\w+(?:['’]s)? )?hair|(?:give|make) (?:\w+(?:['’]s)? )?(?:longer hair|hair longer))(?: a (?:little|bit))?$/i.test(
+      simple,
+    )
+  )
+    return one({ type: "extend_hair" });
+  if (
+    /^(?:what|how|which|why)\b/i.test(line) &&
+    !/\b(?:write|remove|add|insert|erase|delete|type)\b/i.test(line)
+  ) {
+    const topic = [
+      [
+        /\b(?:lighting|light|shadows?|highlights?|brightness|dark|bright)\b/i,
+        "lighting",
+      ],
+      [/\b(?:colou?rs?|effects?|filters?|look|style)\b/i, "effects"],
+      [/\b(?:framing|composition)\b/i, "composition"],
+      [/\b(?:edit|editing)\b/i, "guide"],
+      [/\b(?:recommend|suggest|improve|better|change)\b/i, "recommend"],
+    ].find(([re]) => re.test(line))?.[1];
+    if (topic) return one({ type: "advice", topic });
+  }
   if (
     /^(?:can you )?make (?:this|my|the) (?:photo|image|picture) (?:look )?(?:more )?professional$/i.test(
       line,
@@ -35,7 +64,37 @@ function browserPlan(prompt) {
   return interpret(prompt);
 }
 
-export async function requestPlan(payload, signal) {
+async function useDevice(payload, signal, progress, download) {
+  try {
+    const { devicePlan } = await import("./deviceModel.js");
+    return await devicePlan(payload, signal, progress, download);
+  } catch (err) {
+    signal.throwIfAborted();
+    if (err.message === "Unrecognized edit")
+      return {
+        status: 422,
+        data: {
+          detail:
+            "Qwen couldn’t match that instruction to a supported edit. Can you name the change and the subject?",
+        },
+      };
+    return {
+      status: 503,
+      data: {
+        detail: download
+          ? "Qwen couldn’t finish on this device. Check the connection and available memory, or use a suggested edit."
+          : undefined,
+      },
+    };
+  }
+}
+
+export async function requestPlan(
+  payload,
+  signal,
+  { download = false, progress } = {},
+) {
+  if (download) return useDevice(payload, signal, progress, true);
   let response;
   try {
     response = await fetch("/api/assistant/plan", {
@@ -59,6 +118,14 @@ export async function requestPlan(payload, signal) {
   try {
     return { status: 200, data: browserPlan(payload.prompt), local: true };
   } catch {
+    if (/\b(?:don't|do not|never|without)\b/i.test(payload.prompt))
+      return {
+        status: 422,
+        data: {
+          detail: "Please describe just the change you want to preview.",
+        },
+      };
+    if (progress) return useDevice(payload, signal, progress, false);
     return { status: 503, data: {} };
   }
 }
