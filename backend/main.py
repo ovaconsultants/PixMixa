@@ -13,6 +13,7 @@ from fastapi.responses import FileResponse, Response
 from pydantic import BaseModel, Field, TypeAdapter, ValidationError
 
 import llm_service
+from dependencies import inventory
 from planner import router as planner_router
 from voice import router as voice_router
 from scene import router as scene_router
@@ -38,12 +39,22 @@ async def root():
     return {"service": "Framista API", "status": "online", "docs": app.docs_url}
 
 
+@app.get("/api/health/dependencies")
+def dependency_health(response: Response):
+    response.headers["Cache-Control"] = "no-store"
+    return inventory()
+
+
 @app.get("/api/ai/health")
 async def ai_health(response: Response):
     status = llm_service.health()
     response.headers["Cache-Control"] = "no-store"
     if status["provider"] == "openai-compatible":
-        status["status"] = "remote-unverified"
+        if inventory()["assistant"]["endpoint_configured"]:
+            status["status"] = "remote-unverified"
+        else:
+            response.status_code = 503
+            status["status"] = "unconfigured"
     elif status["loaded"]:
         status["status"] = "ready"
     else:
@@ -244,7 +255,9 @@ async def edit_photo(request: Request, action: Literal["hair", "locate", "select
     except HTTPException:
         raise
     except ImportError:
-        raise HTTPException(503, "Install backend/photo-requirements.txt to enable photo AI.")
+        import logging
+        logging.exception("Photo AI dependency failed to load")
+        raise HTTPException(503, "Photo AI is unavailable on the server.")
     except Exception:
         import logging
         logging.exception("Photo processing failed")

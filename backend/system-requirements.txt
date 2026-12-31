@@ -1,0 +1,6 @@
+# Debian/Ubuntu packages for a persistent Python 3.12 host.
+ffmpeg
+libgomp1
+build-essential
+cmake
+ca-certificates

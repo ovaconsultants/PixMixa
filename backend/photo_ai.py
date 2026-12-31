@@ -10,7 +10,7 @@ import onnxruntime as ort
 from fastapi import HTTPException
 from PIL import Image, UnidentifiedImageError
 
-from download_models import folder
+from download_models import model_path
 
 
 def read(upload):
@@ -30,7 +30,7 @@ def model(name):
     options = ort.SessionOptions()
     options.intra_op_num_threads = 4
     options.enable_cpu_mem_arena = False
-    return ort.InferenceSession(str(folder / (name + ".onnx")), options,
+    return ort.InferenceSession(str(model_path(name + ".onnx")), options,
                                 providers=["CPUExecutionProvider"])
 
 
@@ -135,7 +135,7 @@ def repair(image, mask, heal, cancelled):
 @lru_cache(maxsize=1)
 def upscaler():
     net = cv2.dnn_superres.DnnSuperResImpl_create()
-    net.readModel(str(folder / "scale.pb"))
+    net.readModel(str(model_path("scale.pb")))
     net.setModel("fsrcnn", 2)
     return net
 

@@ -13,6 +13,20 @@ from media import replace_audio, run
 
 
 class EditorTest(unittest.TestCase):
+    def test_hosted_dependencies(self):
+        client = TestClient(app)
+        with patch.dict("os.environ", {"VERCEL": "1"}), \
+                patch("llm_service.provider", "openai-compatible"), \
+                patch("llm_service.endpoint", "http://127.0.0.1:11434/v1/chat/completions"):
+            check = client.get("/api/health/dependencies")
+            self.assertEqual(check.headers["cache-control"], "no-store")
+            self.assertFalse(check.json()["assistant"]["endpoint_configured"])
+            self.assertTrue(check.json()["photo"]["download_on_demand"])
+            self.assertEqual(client.get("/api/ai/health").status_code, 503)
+        with patch("llm_service.provider", "openai-compatible"), \
+                patch("llm_service.endpoint", "https://inference.example/v1/chat/completions"):
+            self.assertEqual(client.get("/api/ai/health").json()["status"], "remote-unverified")
+
     def test_api_root(self):
         client = TestClient(app)
         response = client.get("/")

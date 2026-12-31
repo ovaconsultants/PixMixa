@@ -2,6 +2,9 @@
 from pathlib import Path
 import hashlib
 import urllib.request
+import os
+import shutil
+import tempfile
 
 folder = Path(__file__).with_name("models")
 sam = "https://huggingface.co/Xenova/slimsam-77-uniform/resolve/main/onnx/"
@@ -32,6 +35,30 @@ digests = {
 def valid(path, name):
     with path.open("rb") as stream:
         return hashlib.file_digest(stream, "sha256").hexdigest().upper() == digests[name]
+
+
+def model_path(name):
+    url = urls[name]
+    local = folder / name
+    if not os.getenv("VERCEL") or local.is_file():
+        return local
+    cache = Path(tempfile.gettempdir()) / "framista-photo" / digests[name]
+    cache.mkdir(parents=True, exist_ok=True)
+    target = cache / name
+    if target.is_file():
+        return target
+    # Publish only complete, verified files, even across concurrent workers.
+    with tempfile.NamedTemporaryFile(dir=cache, delete=False) as stream:
+        temp = Path(stream.name)
+    try:
+        with urllib.request.urlopen(url, timeout=60) as response, temp.open("wb") as out:
+            shutil.copyfileobj(response, out)
+        if not valid(temp, name):
+            raise ValueError(f"Unexpected model digest for {name}")
+        temp.replace(target)
+        return target
+    finally:
+        temp.unlink(missing_ok=True)
 
 
 if __name__ == "__main__":

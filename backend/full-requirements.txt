@@ -1,0 +1,4 @@
+# Persistent Python 3.12 host with local photo, language and speech models.
+-r requirements.txt
+-r assistant-requirements.txt
+-r voice-requirements.txt

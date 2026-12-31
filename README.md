@@ -18,7 +18,9 @@ Reopen PowerShell and run the one-time setup from the project root.
 npm ci
 npm --prefix frontend ci
 python -m venv backend\.venv
-.\backend\.venv\Scripts\python.exe -m pip install -r backend\requirements.txt
+.\backend\.venv\Scripts\python.exe -m pip install -r backend\full-requirements.txt
+.\backend\.venv\Scripts\python.exe backend\setup_models.py
+.\backend\.venv\Scripts\python.exe backend\dependencies.py
 ```
 
 To start both servers, run this command from the project root.
@@ -128,6 +130,12 @@ Invoke-RestMethod http://127.0.0.1:8000/api/ai/interpret -Method Post -ContentTy
 For a production deployment use a persistent Python 3.12 host. A starting budget for one interactive user is four CPU cores and 16 GB RAM for the combined editor services. GPU acceleration is optional. Install a GPU-enabled llama-cpp-python build matching the host instead of the Windows CPU wheel when offloading. Install backend/requirements.txt and the assistant, photo and voice dependencies and models described above. Keep backend/targets.json and frontend/targets.json in sync when changing object IDs. Run python -m uvicorn main:app --host 127.0.0.1 --port 8000 --workers 1 from backend behind an HTTPS reverse proxy. Each worker loads another model copy. Configure authentication, rate limits, request size limits, no-store response headers and timeouts that allow for model inference. Keep credentials on the server.
 
 ### Vercel production projects
+
+The default backend/requirements.txt includes FastAPI, photo inference packages and the HTTP language client. For a hosted language model, set LLM_PROVIDER=openai-compatible, LLM_ENDPOINT (full HTTPS chat completions URL), LLM_MODEL and, if needed, LLM_API_KEY in the backend project environment. Redeploy after changing them. Use an endpoint you control or have approved for receiving prompts and recent edit context. The example in backend/.env.example documents the process environment and is not loaded automatically. A localhost endpoint on Vercel cannot reach your laptop.
+
+On a persistent Linux host, install the OS packages from backend/system-requirements.txt, then use Python 3.12 to install backend/full-requirements.txt and run backend/setup_models.py. This installs local llama.cpp and speech support and verifies the model downloads. Allow several GB of free space. Keep backend/models on persistent storage. Do not commit it. The Windows instructions above use this same full profile.
+
+GET /api/health/dependencies checks module discovery, model files and FFmpeg tools. It does not test inference or contact any provider. On Vercel, absent bundled photo weights can be downloaded on demand to temporary storage. Qwen and Whisper require separate model setup. A remote-unverified response from /api/ai/health requires a real edit to confirm connectivity. If the planner is offline the browser attempts supported commands locally and labels the fallback. Subject detection, inpainting and other server operations still need the corresponding backend.
 
 - **framista-api** uses the backend root, FastAPI and main.py. Deploy backend/targets.json with it. The base dependencies support HTTP-based language planning if a reachable OpenAI-compatible endpoint is configured above. Keep any API key on the backend only.
 - **framista-ui** uses the frontend root, Vite, npm run build and dist. frontend/vercel.json routes /api/* to https://framista-api.vercel.app/api/* via an [external rewrite](https://vercel.com/docs/routing/rewrites) and serves both editor routes on reload. Local development retains the Vite proxy.

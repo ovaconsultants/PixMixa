@@ -1,5 +1,6 @@
 """Shared image-editing inference service. Returned text is untrusted until validated."""
 
+import atexit
 import asyncio
 import json
 import logging
@@ -129,6 +130,8 @@ def load():
     )
 
     device = "gpu-offload" if layers else "cpu"
+    # Release the native model before Python clears llama.cpp's module globals.
+    atexit.register(llm.close)
     return llm
 
 

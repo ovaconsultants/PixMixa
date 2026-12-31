@@ -6,14 +6,14 @@ import cv2
 import numpy as np
 from fastapi import HTTPException
 
-from download_models import folder
+from download_models import model_path
 
 
 @lru_cache(maxsize=1)
 def segmenter():
     from ai_edge_litert.interpreter import Interpreter
 
-    path = folder / "hair.tflite"
+    path = model_path("hair.tflite")
     if not path.is_file():
         raise HTTPException(503, "Run download_models.py to install hair segmentation.")
     model = Interpreter(model_path=str(path), num_threads=2)

@@ -6,6 +6,7 @@
     "backend": "cd backend && set \"PATH=%PATH%;..\\.tools\\node_modules\\@ffmpeg-installer\\win32-x64;..\\.tools\\node_modules\\@ffprobe-installer\\win32-x64\" && .venv\\Scripts\\python.exe -m uvicorn main:app --reload --host 127.0.0.1 --port 8000"
   },
   "devDependencies": {
-    "concurrently": "^9.2.5"
+    "concurrently": "^9.2.5",
+    "playwright-core": "^1.66.1"
   }
 }

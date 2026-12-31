@@ -1,3 +1,4 @@
+import { requestPlan } from "./assistantPlan.mjs";
 import {
   Insight,
   describeChange,
@@ -477,11 +478,8 @@ export function useAssistant({
       if (baseState !== s && baseState.source !== s.source)
         baseImage = await bitmap(baseState.source);
       if (!operations || sceneReply) {
-        const response = await fetch("/api/assistant/plan", {
-          method: "POST",
-          signal: handle.signal,
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
+        const { status, data, local } = await requestPlan(
+          {
             prompt: sceneReply
               ? ("Change the background to " + sceneReply).slice(0, 600)
               : prompt,
@@ -493,19 +491,26 @@ export function useAssistant({
               ? JSON.stringify(baseState.assistantOps).slice(0, 500)
               : "",
             history: baseState.assistantHistory || [],
-          }),
-        });
-        const data = await response.json();
+          },
+          handle.signal,
+        );
+        if (local)
+          message(
+            "The language model is offline. I used the built-in command parser for this request.",
+          );
         handle.signal.throwIfAborted();
         if (
-          response.status === 422 &&
+          status === 422 &&
           !sceneReply &&
           /\b(remove|delete|erase|get rid of)\b/i.test(prompt)
         ) {
           return offerSelection();
         }
-        if (response.status >= 500) throw new TypeError("Planner unavailable");
-        if (!response.ok)
+        if (status >= 500) {
+          if (removalRequest && !pending) return offerSelection();
+          throw new TypeError("Planner unavailable");
+        }
+        if (status >= 400)
           throw Error(
             typeof data.detail === "string"
               ? data.detail
