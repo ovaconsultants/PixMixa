@@ -263,6 +263,8 @@ async def generate(data, cancelled):
 @router.post("/api/assistant/plan")
 async def plan(data: Instruction, request: Request):
     import accounts
+    if request.state.guest:
+        return await run_plan(data, request)
     loop = asyncio.get_running_loop()
     started = loop.time()
     direct = await asyncio.to_thread(accounts.start_plan, request, data.prompt)

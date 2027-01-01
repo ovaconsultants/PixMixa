@@ -26,6 +26,46 @@ router = APIRouter(prefix="/api/account")
 public = {"/", "/api/health", "/api/account/login", "/api/account/fault"}
 
 
+# Guest access is limited to the original studio features. A partially
+# configured installation or an Auth outage must never enable it implicitly.
+GUEST_ENDPOINTS = {
+    "/api/health/dependencies",
+    "/api/ai/health",
+    "/api/audio-preview",
+    "/api/waveform",
+    "/api/replace",
+    "/api/sequence",
+    "/api/ai/analyze",
+    "/api/ai/interpret",
+    "/api/assistant/plan",
+    "/api/voice/transcribe",
+}
+
+
+def guest_mode():
+    setting = os.getenv("PIX_GUEST_MODE")
+    if setting is not None:
+        return setting == "true"
+    return not any(
+        os.getenv(k)
+        for k in (
+            "PIX_DATABASE_URL",
+            "SUPABASE_URL",
+            "SUPABASE_ANON_KEY",
+            "SUPABASE_SERVICE_ROLE_KEY",
+        )
+    )
+
+
+def guest_editor(path):
+    return path in GUEST_ENDPOINTS or bool(
+        re.fullmatch(
+            r"/api/photo/(hair|locate|select|person|foreground|sky|remove|heal|upscale)",
+            path,
+        )
+    )
+
+
 @contextmanager
 def database():
     # Use Supavisor transaction pooling in production.
@@ -207,8 +247,15 @@ def install(app: FastAPI):
         r.state.rid = uuid4()
         r.state.uid = r.state.sid = None
         failure = None
+        path = r.scope["path"]
+        r.state.guest = guest_mode()
         try:
-            if (
+            if r.state.guest:
+                if path not in {"/", "/api/health"} and not guest_editor(path):
+                    return JSONResponse(
+                        {"detail": "Accounts are unavailable during setup."}, 403
+                    )
+            elif (
                 r.scope["path"] not in public
                 or r.url.path == "/api/account/fault"
                 and r.headers.get("authorization")
@@ -229,7 +276,8 @@ def install(app: FastAPI):
             failure = e
             result = JSONResponse({"detail": "Service temporarily unavailable."}, 503)
         if (
-            result.status_code >= 400
+            not r.state.guest
+            and result.status_code >= 400
             and r.url.path != "/api/account/fault"
             and not isinstance(failure, psycopg.OperationalError)
         ):

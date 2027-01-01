@@ -14,6 +14,7 @@ from media import replace_audio, run
 
 class EditorTest(unittest.TestCase):
     def setUp(self):
+        self.enterContext(patch.dict('os.environ', PIX_GUEST_MODE='false'))
         self.enterContext(patch('accounts.authenticate'))
         self.enterContext(patch('accounts.report'))
 

@@ -1,6 +1,7 @@
 import React, { useState, useEffect, lazy, Suspense } from "react";
 import { CircleUserRound, Clapperboard } from "lucide-react";
 import {
+  guest,
   leaving,
   auth,
   account,
@@ -306,6 +307,17 @@ export function Gate({ children }) {
   useEffect(() => {
     if (user) track("PAGE_VIEW");
   }, [user]);
+  if (guest) {
+    if (titles[page] || ["profile", "contact", "admin"].includes(page)) {
+      return (
+        <main className="account">
+          Accounts are optional while setup is in progress.{" "}
+          <a href="/">Continue to PixMixa</a>
+        </main>
+      );
+    }
+    return children(null);
+  }
   if (!auth)
     return (
       <main className="account">

@@ -4,7 +4,9 @@ A local React and FastAPI studio for photo editing, AI-assisted retouching and F
 
 ## Accounts and deployment
 
-Sign-in is required. Follow [Supabase setup and verification](supabase/README.md) before opening the editor or running authenticated tests.
+With no Supabase settings, PixMixa runs in guest mode. The editors use the original browser-local project library. Accounts, admin tools and database telemetry are disabled. Guest editing APIs are public, including AI processing. Apply hosting rate limits before connecting paid inference.
+
+Follow [Supabase setup and verification](supabase/README.md) to enable accounts. Set VITE_PIX_GUEST_MODE=false on the frontend and PIX_GUEST_MODE=false on the API to require sign-in even if credentials are missing. Rebuild and redeploy both projects. Set both flags to true to keep guest mode during partial setup.
 
 ## Passport Photo Maker
 

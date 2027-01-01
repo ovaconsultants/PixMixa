@@ -1,8 +1,11 @@
 import { createClient } from "@supabase/supabase-js";
 import { apiUrl, configureApi } from "./api.mjs";
 const { VITE_SUPABASE_URL: url, VITE_SUPABASE_ANON_KEY: key } = import.meta.env;
+export const guest =
+  import.meta.env.VITE_PIX_GUEST_MODE === "true" ||
+  (!url && !key && import.meta.env.VITE_PIX_GUEST_MODE !== "false");
 export const auth =
-  url && key
+  !guest && url && key
     ? createClient(url, key, { auth: { flowType: "pkce" } }).auth
     : null;
 export let member = null;
@@ -28,7 +31,7 @@ async function token() {
   }
   return session?.access_token;
 }
-configureApi(token, () => location.replace("/login"));
+if (!guest) configureApi(token, () => location.replace("/login"));
 export async function account(path, data) {
   const access = await token();
   const headers = access ? { Authorization: "Bearer " + access } : {};
@@ -71,6 +74,7 @@ export function fault(code, module = moduleName) {
 window.addEventListener("error", () => fault("EXCEPTION"));
 window.addEventListener("unhandledrejection", () => fault("REJECTION"));
 export function beginPrompt(text) {
+  if (guest) return { finish() {} };
   const start = performance.now();
   const category = /background|backdrop|sky/i.test(text)
     ? /remove|erase/i.test(text)

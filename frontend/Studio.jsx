@@ -105,7 +105,7 @@ function Studio({user}) {
             <ContactRound size={19} />
             Passport Photo Maker
           </a>
-          <Menu user={user}/>
+          {user && <Menu user={user}/>}
           <button
             title="Switch theme"
             onClick={() => {

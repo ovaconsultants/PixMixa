@@ -1,10 +1,20 @@
-import {member} from "./account";
+import {guest, member} from "./account";
 import React, { useEffect, useRef, useState, useCallback } from "react";
 import { Copy, Pencil, Trash2, Save, Search } from "lucide-react";
 import { friendlyError, toast } from "./toast";
 let connection;
 async function openDatabase() {
-  const name = "pixmixa-studio-" + member.id;
+  let name;
+  if (guest) {
+    // Reuse only the original browser-local library, never an account library.
+    const legacy = "framista-studio";
+    const databases = await indexedDB.databases?.().catch(() => null);
+    name = !databases || databases.some((db) => db.name === legacy)
+      ? legacy
+      : "pixmixa-studio";
+  } else {
+    name = "pixmixa-studio-" + member.id;
+  }
   return new Promise((ok, no) => {
     const req = indexedDB.open(name, 1);
     req.onupgradeneeded = () => {
