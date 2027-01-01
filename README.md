@@ -153,9 +153,8 @@ On a persistent Linux host, install the OS packages from backend/system-requirem
 
 GET /api/health/dependencies checks module discovery, model files and FFmpeg tools. It does not test inference or contact any provider. On Vercel, absent bundled photo weights can be downloaded on demand to temporary storage. Qwen and Whisper require separate model setup. A remote-unverified response from /api/ai/health requires a real edit to confirm connectivity. If the planner is offline the browser attempts supported commands locally and labels the fallback. Subject detection, inpainting and other server operations still need the corresponding backend.
 
-- **PixMixa API** uses the backend root, FastAPI and main.py. Deploy backend/targets.json with it. The base dependencies support HTTP-based language planning if a reachable OpenAI-compatible endpoint is configured above. Keep any API key on the backend only.
-- **PixMixa UI** uses the frontend root, Vite, npm run build and dist. frontend/vercel.json routes /api/* to https://framista-api.vercel.app/api/* via an [external rewrite](https://vercel.com/docs/routing/rewrites) and serves both editor routes on reload. Local development retains the Vite proxy.
-- Deploy the API first. Verify https://framista-api.vercel.app/api/health and then https://framista-ui.vercel.app/api/health return the same JSON. Check /api/ai/health separately. A healthy HTTP server does not guarantee the models or FFmpeg are available. Use the persistent host setup above for full inference and large media processing.
+- **PixMixa production** serves the UI and `/api/*` from `https://pixmixa.vercel.app`. The frontend uses same-origin API paths; `frontend/vercel.json` only provides the editor-route fallbacks. Keep API routing in the production deployment configuration rather than rewriting `/api/*` back to the same hostname. Local development retains the Vite proxy.
+- Verify `https://pixmixa.vercel.app/api/health` and `/api/health/dependencies`. Check `/api/ai/health` separately. A healthy HTTP server does not guarantee the models or FFmpeg are available. Use the persistent host setup above for full inference and large media processing.
 
 
 ### Browser checks
