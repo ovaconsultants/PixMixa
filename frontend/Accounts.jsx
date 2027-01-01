@@ -160,7 +160,11 @@ async function submit(data) {
           password,
           options: {
             emailRedirectTo: redirect + "/login",
-            data: { phone: data.phone },
+            data: {
+              first_name: data.first_name.trim(),
+              last_name: data.last_name.trim(),
+              phone: data.phone,
+            },
           },
         }),
       );
@@ -207,7 +211,13 @@ function Public() {
               autoComplete="current-password"
             />
           )}
-          {page === "signup" && phone}
+          {page === "signup" && (
+            <>
+              <Field label="First name" name="first_name" maxLength={70} autoComplete="given-name" pattern=".*\S.*" />
+              <Field label="Last name" name="last_name" maxLength={70} autoComplete="family-name" pattern=".*\S.*" />
+              {phone}
+            </>
+          )}
           {["signup", "reset"].includes(page) && <Password />}
           {page === "signup" && (
             <small>

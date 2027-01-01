@@ -44,7 +44,12 @@ class Accounts(unittest.TestCase):
     def test_access(self):
         q = self.db.execute
         uid = uuid4()
-        q("insert into auth.users(id,email) values(%s,'new@example.com')", (uid,))
+        q("""insert into auth.users(id,email,raw_user_meta_data)
+          values(%s,'new@example.com','{"first_name":"Test","last_name":"Member","role":"ADMIN"}')""", (uid,))
+        self.assertEqual(
+            q("select first_name,last_name from members where id=%s", (uid,)).fetchone(),
+            ("Test", "Member"),
+        )
         self.assertEqual(q("select roles from members").fetchall(), [(["USER"],)] * 2)
         for hours in (71, 73):
             q(

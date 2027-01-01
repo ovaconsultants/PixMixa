@@ -72,6 +72,8 @@ async function test() {
     await p.goto(origin + "signup");
     const fill = (key, value) => p.locator("[name=" + key + "]").fill(value);
     const submit = () => p.locator("form .primary").first().click();
+    await fill("first_name", "Test");
+    await fill("last_name", "Member");
     await fill("email", user.email);
     await fill("password", "Test1234!xyz");
     await fill("confirm", "different");

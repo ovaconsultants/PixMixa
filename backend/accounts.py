@@ -8,6 +8,8 @@ import json
 import os
 import re
 import traceback
+from pathlib import Path
+from dotenv import load_dotenv
 from contextlib import contextmanager
 from datetime import date
 from typing import Literal
@@ -21,6 +23,8 @@ from PIL import Image, ImageOps
 from psycopg.rows import dict_row
 from psycopg.types.json import Jsonb
 from pydantic import BaseModel, Field
+
+load_dotenv(Path(__file__).with_name(".env"), interpolate=False)
 
 router = APIRouter(prefix="/api/account")
 public = {"/", "/api/health", "/api/account/login", "/api/account/fault"}
@@ -42,6 +46,13 @@ GUEST_ENDPOINTS = {
 }
 
 
+def service_key():
+    key = os.getenv("SUPABASE_SERVICE_ROLE_KEY") or os.getenv("SUPABASE_SECRET_KEY")
+    if not key:
+        raise HTTPException(503, "Privileged Supabase access is not configured.")
+    return key
+
+
 def guest_mode():
     setting = os.getenv("PIX_GUEST_MODE")
     if setting is not None:
@@ -50,9 +61,13 @@ def guest_mode():
         os.getenv(k)
         for k in (
             "PIX_DATABASE_URL",
+            "DB_SERVER",
+            "DB_POOLER_HOST",
             "SUPABASE_URL",
             "SUPABASE_ANON_KEY",
             "SUPABASE_SERVICE_ROLE_KEY",
+            "SUPABASE_SECRET_KEY",
+            "SUPABASE_PUBLISHABLE_KEY",
         )
     )
 
@@ -66,26 +81,52 @@ def guest_editor(path):
     )
 
 
+def connection_options():
+    url = os.getenv("PIX_DATABASE_URL")
+    if url:
+        options = psycopg.conninfo.conninfo_to_dict(url)
+    else:
+        host = os.environ["DB_SERVER"]
+        pool = os.getenv("DB_POOLER_HOST")
+        user = os.environ["DB_USER"]
+        if pool and "." not in user:
+            project = re.fullmatch(r"db\.([a-z0-9]+)\.supabase\.co", host)
+            if not project:
+                raise ValueError("Expected a direct Supabase host in DB_SERVER")
+            user += "." + project[1]
+        options = dict(host=pool or host, port=os.getenv("DB_PORT") or "5432",
+                       dbname=os.environ["DB_DATABASE"], user=user,
+                       password=os.environ["DB_PASSWORD"])
+    if options.get("host") in {"127.0.0.1", "localhost", "::1"} and "hostaddr" not in options:
+        return options
+    mode = options.setdefault("sslmode", os.getenv("DB_SSLMODE") or "require")
+    if mode not in {"require", "verify-ca", "verify-full"}:
+        raise ValueError("Database TLS is required")
+    return options
+
+
 @contextmanager
 def database():
     # Use Supavisor transaction pooling in production.
     with psycopg.connect(
-        os.environ["PIX_DATABASE_URL"],
+        **connection_options(),
         connect_timeout=5,
         prepare_threshold=None,
         row_factory=dict_row,
     ) as conn:
         conn.execute("set local role pix_api")
-        conn.execute("set local search_path=pixmixa,pg_catalog")
+        conn.execute("set local search_path=pg_catalog,pixmixa,pg_temp")
         conn.execute("set local time zone 'UTC'")
         conn.execute("set local statement_timeout='8s'")
         yield conn.execute
 
 
 def supabase(method, path, *, token=None, privileged=False, **kwargs):
-    key = os.environ["SUPABASE_SERVICE_ROLE_KEY" if privileged else "SUPABASE_ANON_KEY"]
+    key = service_key() if privileged else (
+        os.getenv("SUPABASE_ANON_KEY") or os.environ["SUPABASE_PUBLISHABLE_KEY"]
+    )
     headers = {"apikey": key, **kwargs.pop("headers", {})}
-    if token or privileged:
+    if token or (privileged and not key.startswith("sb_secret_")):
         headers["Authorization"] = "Bearer " + (token or key)
     return httpx.request(
         method,
@@ -98,19 +139,19 @@ def supabase(method, path, *, token=None, privileged=False, **kwargs):
 
 def event(q, r, kind, module="account"):
     q(
-        """insert into tbl_user_activity_logs(user_id,session_id,activity_type,module_name,request_id)
+        """insert into pixmixa.tbl_user_activity_logs(user_id,session_id,activity_type,module_name,request_id)
          values(%s,%s,%s,%s,%s)""",
         (r.state.uid, r.state.sid, kind, module, r.state.rid),
     )
     if kind not in ("ERROR", "LOGIN_FAILURE", "LOGOUT", "LOGIN"):
-        q("update tbl_profiles set last_activity=now() where id=%s", (r.state.uid,))
+        q("update pixmixa.tbl_profiles set last_activity=now() where id=%s", (r.state.uid,))
 
 
 def limit(q, r, kind, n, identity=None):
     source = identity or r.state.uid or (r.client.host if r.client else "unknown")
     key = kind + hashlib.sha256(str(source).encode()).hexdigest()
     hits = q(
-        """insert into tbl_rate_limits(key,hits) values(%s,1) on conflict(key) do update
+        """insert into pixmixa.tbl_rate_limits(key,hits) values(%s,1) on conflict(key) do update
       set hits=case when tbl_rate_limits.created_at<now()-interval '10 minutes' then 1 else tbl_rate_limits.hits+1 end,
       created_at=case when tbl_rate_limits.created_at<now()-interval '10 minutes' then now() else tbl_rate_limits.created_at end
       returning hits""",
@@ -147,29 +188,29 @@ def bind_session(r, user, token, password_login=False):
         raise HTTPException(401) from None
     with database() as q:
         profile = q(
-            """select m.*,s.expires from members m join valid_sessions s on s.user_id=m.id
+            """select m.*,s.expires from pixmixa.members m join pixmixa.valid_sessions s on s.user_id=m.id
                      where m.id=%s and s.id=%s and not exists
-                     (select 1 from tbl_user_sessions where id=s.id and ended_at is not null)""",
+                     (select 1 from pixmixa.tbl_user_sessions where id=s.id and ended_at is not null)""",
             (uid, sid),
         ).fetchone()
         if not profile:
             raise HTTPException(401)
         r.state.uid, r.state.sid, r.state.profile = uid, sid, profile
         q(
-            """insert into tbl_user_sessions(id,user_id,created_at)
-             select id,user_id,created_at from valid_sessions where id=%s
+            """insert into pixmixa.tbl_user_sessions(id,user_id,created_at)
+             select id,user_id,created_at from pixmixa.valid_sessions where id=%s
              on conflict do nothing returning id""",
             (sid,),
         )
         if (
             password_login
             and q(
-                "insert into tbl_login_history(user_id,session_id,success,request_id) values(%s,%s,true,%s) on conflict do nothing returning id",
+                "insert into pixmixa.tbl_login_history(user_id,session_id,success,request_id) values(%s,%s,true,%s) on conflict do nothing returning id",
                 (uid, sid, r.state.rid),
             ).fetchone()
         ):
             profile["last_login"] = q(
-                "update tbl_profiles set last_login=now() where id=%s returning last_login",
+                "update pixmixa.tbl_profiles set last_login=now() where id=%s returning last_login",
                 (uid,),
             ).fetchone()["last_login"]
             event(q, r, "LOGIN")
@@ -182,7 +223,7 @@ def error_record(q, r, module, code, severity="ERROR", exc=None):
         f"{os.path.basename(f.filename)}:{f.lineno} {f.name}" for f in frames
     )
     return q(
-        """insert into tbl_application_errors(user_id,session_id,request_id,module_name,error_code,
+        """insert into pixmixa.tbl_application_errors(user_id,session_id,request_id,module_name,error_code,
       severity,error_type,error_message,stack_trace,api_endpoint,environment)
       values(%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s) returning id""",
         (
@@ -316,8 +357,8 @@ def login(r: Request, data: Credentials):
         raise HTTPException(503)
     with database() as q:
         q(
-            """insert into tbl_login_history(user_id,success,request_id)
-             values((select id from tbl_profiles where lower(email)=lower(%s) limit 1),false,%s)""",
+            """insert into pixmixa.tbl_login_history(user_id,success,request_id)
+             values((select id from pixmixa.tbl_profiles where lower(email)=lower(%s) limit 1),false,%s)""",
             (data.email, r.state.rid),
         )
         event(q, r, "LOGIN_FAILURE")
@@ -329,14 +370,14 @@ def login(r: Request, data: Credentials):
 @router.get("/me")
 def me(r: Request):
     with database() as q:
-        q("update tbl_user_sessions set last_seen=now() where id=%s", (r.state.sid,))
-        return {**r.state.profile, **q("select prompt_days from tbl_retention").fetchone()}
+        q("update pixmixa.tbl_user_sessions set last_seen=now() where id=%s", (r.state.sid,))
+        return {**r.state.profile, **q("select prompt_days from pixmixa.tbl_retention").fetchone()}
 
 
 @router.post("/logout")
 def logout(r: Request):
     with database() as q:
-        q("update tbl_user_sessions set ended_at=now() where id=%s", (r.state.sid,))
+        q("update pixmixa.tbl_user_sessions set ended_at=now() where id=%s", (r.state.sid,))
         event(q, r, "LOGOUT")
 
 
@@ -351,13 +392,13 @@ class Personal(BaseModel):
 def profile(r: Request, data: Personal):
     with database() as q:
         q(
-            """update tbl_profiles set first_name=%s,last_name=%s,phone=%s,updated_by=id,
+            """update pixmixa.tbl_profiles set first_name=%s,last_name=%s,phone=%s,updated_by=id,
            consent_at=case when %s then coalesce(consent_at,now()) end where id=%s""",
             (data.first_name, data.last_name, data.phone, data.consent, r.state.uid),
         )
         if not data.consent:
             q(
-                "update tbl_ai_prompts set prompt_text=null where user_id=%s and prompt_text is not null",
+                "update pixmixa.tbl_ai_prompts set prompt_text=null where user_id=%s and prompt_text is not null",
                 (r.state.uid,),
             )
         event(q, r, "PROFILE_UPDATE")
@@ -366,8 +407,8 @@ def profile(r: Request, data: Personal):
 @router.post("/forget")
 def forget(r: Request):
     with database() as q:
-        q("update tbl_profiles set consent_at=null where id=%s", (r.state.uid,))
-        q("delete from tbl_ai_prompts where user_id=%s", (r.state.uid,))
+        q("update pixmixa.tbl_profiles set consent_at=null where id=%s", (r.state.uid,))
+        q("delete from pixmixa.tbl_ai_prompts where user_id=%s", (r.state.uid,))
 
 
 bucket = "/storage/v1/object/pixmixa-avatars/"
@@ -403,7 +444,7 @@ def upload(r: Request, file: UploadFile):
         headers={"Content-Type": "image/webp", "x-upsert": "true"},
     ).raise_for_status()
     with database() as q:
-        q("update tbl_profiles set avatar=%s where id=%s", (key, r.state.uid))
+        q("update pixmixa.tbl_profiles set avatar=%s where id=%s", (key, r.state.uid))
         event(q, r, "PROFILE_UPDATE")
 
 
@@ -497,9 +538,9 @@ def prompt(r: Request, data: Prompt):
             else data.text
         )
         return q(
-            """insert into tbl_ai_prompts(user_id,session_id,prompt_text,prompt_category,execution_status)
+            """insert into pixmixa.tbl_ai_prompts(user_id,session_id,prompt_text,prompt_category,execution_status)
            select id,%s,case when consent_at is not null then nullif(%s,'') end,%s,'PENDING'
-           from (select id,consent_at from tbl_profiles where id=%s for update) p returning id""",
+           from (select id,consent_at from pixmixa.tbl_profiles where id=%s for update) p returning id""",
             (r.state.sid, safe, data.category, r.state.uid),
         ).fetchone()
 
@@ -513,7 +554,7 @@ def start_plan(r: Request, text: str):
     if supplied:
         with database() as q:
             if q(
-                """update tbl_ai_prompts set planner_request_id=%s where id=%s and user_id=%s
+                """update pixmixa.tbl_ai_prompts set planner_request_id=%s where id=%s and user_id=%s
                  and session_id=%s and execution_status='PENDING' and planner_request_id is null
                  and created_at>now()-interval '5 minutes' returning id""",
                 (r.state.rid, supplied, r.state.uid, r.state.sid),
@@ -538,7 +579,7 @@ def outcome(r: Request, data: Outcome):
             else None
         )
         if not q(
-            """update tbl_ai_prompts set execution_time_ms=%s,execution_status=%s,ai_model=%s,error_id=%s
+            """update pixmixa.tbl_ai_prompts set execution_time_ms=%s,execution_status=%s,ai_model=%s,error_id=%s
            where id=%s and user_id=%s and session_id=%s and execution_status='PENDING' returning id""",
             (
                 data.ms,
@@ -567,7 +608,7 @@ def contact(r: Request, data: Contact):
     with database() as q:
         limit(q, r, "contact", 4)
         q(
-            """insert into tbl_contact_messages(user_id,email,name,phone,subject,message)
+            """insert into pixmixa.tbl_contact_messages(user_id,email,name,phone,subject,message)
              values(%s,%s,%s,%s,%s,%s)""",
             (
                 r.state.uid,
@@ -585,7 +626,7 @@ def contact(r: Request, data: Contact):
 def inbox(r: Request):
     with database() as q:
         return q(
-            "select subject,message,status,created_at from tbl_contact_messages where user_id=%s order by created_at desc limit 100",
+            "select subject,message,status,created_at from pixmixa.tbl_contact_messages where user_id=%s order by created_at desc limit 100",
             (r.state.uid,),
         ).fetchall()
 
@@ -594,13 +635,13 @@ def inbox(r: Request):
 def authorized(r, permission, action, target=None):
     with database() as q:
         actor = q(
-            "select * from members where id=%s and status='ACTIVE'", (r.state.uid,)
+            "select * from pixmixa.members where id=%s and status='ACTIVE'", (r.state.uid,)
         ).fetchone()
         if not actor or permission not in actor["permissions"]:
             raise HTTPException(403, "Permission required.")
         q("select set_config('pixmixa.actor',%s,true)", (str(r.state.uid),))
         q(
-            "insert into tbl_audit_log(actor,operation,details) values(%s,%s,%s)",
+            "insert into pixmixa.tbl_audit_log(actor,operation,details) values(%s,%s,%s)",
             (r.state.uid, action, Jsonb({"target": str(target) if target else None})),
         )
         yield q, actor
@@ -657,9 +698,9 @@ def records(
 ):
     if section == "roles":
         with authorized(r, "roles", "read_roles") as (q, _):
-            return q("""select permission_code,permission_name,exists(select from tbl_role_permissions rp
-             join tbl_user_roles ur on ur.id=rp.role_id where ur.role_code='ADMIN' and rp.permission_id=p.id) enabled
-             from tbl_permissions p where permission_code not in ('roles','purge') order by permission_name""").fetchall()
+            return q("""select permission_code,permission_name,exists(select from pixmixa.tbl_role_permissions rp
+             join pixmixa.tbl_user_roles ur on ur.id=rp.role_id where ur.role_code='ADMIN' and rp.permission_id=p.id) enabled
+             from pixmixa.tbl_permissions p where permission_code not in ('roles','purge') order by permission_name""").fetchall()
     if section not in reports or not 0 <= page <= 100000:
         raise HTTPException(404)
     table, order = reports[section]
@@ -668,7 +709,7 @@ def records(
     values = []
     if section == "users":
         fields = """id,first_name,last_name,email,phone,roles,status,created_at,last_login,last_activity,
-             (select count(*) from tbl_login_history where user_id=members.id and success) total_logins"""
+             (select count(*) from pixmixa.tbl_login_history where user_id=members.id and success) total_logins"""
         if search:
             where.append("concat_ws(' ',id,first_name,last_name,email,phone) ilike %s")
             values.append("%" + search[:150] + "%")
@@ -695,7 +736,7 @@ def records(
         r, permissions.get(section, section), "read_" + section, user_id
     ) as (q, _):
         return q(
-            f"select {fields} from {table} where {' and '.join(where)} order by {order} desc limit 40 offset %s",
+            f"select {fields} from pixmixa.{table} where {' and '.join(where)} order by {order} desc limit 40 offset %s",
             (*values, page * 40),
         ).fetchall()
 
@@ -739,16 +780,16 @@ def modify(r: Request, data: Change):
         if perm in ("roles", "purge") and not superior:
             raise HTTPException(403)
         if a == "resolve":
-            q("update tbl_application_errors set resolved_at=now() where id=%s", (target,))
+            q("update pixmixa.tbl_application_errors set resolved_at=now() where id=%s", (target,))
         elif a == "message" and v in ("NEW", "IN_PROGRESS", "RESOLVED", "CLOSED"):
             q(
-                """update tbl_contact_messages set status=%s,admin_notes=%s,
+                """update pixmixa.tbl_contact_messages set status=%s,admin_notes=%s,
                  resolved_at=case when %s in ('RESOLVED','CLOSED') then now() end where id=%s""",
                 (v, data.notes, v, target),
             )
         elif a in ("enable", "disable") and v not in ("roles", "purge"):
             ids = q(
-                """select r.id role,p.id permission from tbl_user_roles r cross join tbl_permissions p
+                """select r.id role,p.id permission from pixmixa.tbl_user_roles r cross join pixmixa.tbl_permissions p
                      where role_code='ADMIN' and permission_code=%s""",
                 (v,),
             ).fetchone()
@@ -756,40 +797,40 @@ def modify(r: Request, data: Change):
                 raise HTTPException(400)
             q(
                 (
-                    "insert into tbl_role_permissions(role_id,permission_id) values(%s,%s) on conflict do nothing"
+                    "insert into pixmixa.tbl_role_permissions(role_id,permission_id) values(%s,%s) on conflict do nothing"
                     if a == "enable"
-                    else "delete from tbl_role_permissions where role_id=%s and permission_id=%s"
+                    else "delete from pixmixa.tbl_role_permissions where role_id=%s and permission_id=%s"
                 ),
                 (ids["role"], ids["permission"]),
             )
         elif a in ("status", "grant", "revoke", "purge"):
             if target == r.state.uid or not target:
                 raise HTTPException(403, "Cannot modify your own account here.")
-            q("select id from tbl_profiles where id=%s for update", (target,))
-            member = q("select * from members where id=%s", (target,)).fetchone()
+            q("select id from pixmixa.tbl_profiles where id=%s for update", (target,))
+            member = q("select * from pixmixa.members where id=%s", (target,)).fetchone()
             if not member or (not superior and set(member["roles"]) - {"USER"}):
                 raise HTTPException(403, "A super administrator is required.")
             if member["purge_started_at"] and a != "purge":
                 raise HTTPException(409, "Permanent deletion has started.")
             if a == "status" and v in ("ACTIVE", "INACTIVE", "SUSPENDED", "DELETED"):
                 q(
-                    """update tbl_profiles set status=%s,updated_by=%s,revoked_before=now() where id=%s""",
+                    """update pixmixa.tbl_profiles set status=%s,updated_by=%s,revoked_before=now() where id=%s""",
                     (v, r.state.uid, target),
                 )
                 q(
-                    "update tbl_user_sessions set ended_at=now() where user_id=%s and ended_at is null",
+                    "update pixmixa.tbl_user_sessions set ended_at=now() where user_id=%s and ended_at is null",
                     (target,),
                 )
             elif a in ("grant", "revoke") and v in ("ADMIN", "SUPER_ADMIN"):
                 if a == "grant":
                     q(
-                        """insert into tbl_user_role_assignments(user_id,role_id,assigned_by)
-                      select %s,id,%s from tbl_user_roles where role_code=%s on conflict do nothing""",
+                        """insert into pixmixa.tbl_user_role_assignments(user_id,role_id,assigned_by)
+                      select %s,id,%s from pixmixa.tbl_user_roles where role_code=%s on conflict do nothing""",
                         (target, r.state.uid, v),
                     )
                 else:
                     q(
-                        "delete from tbl_user_role_assignments where user_id=%s and role_id=(select id from tbl_user_roles where role_code=%s)",
+                        "delete from pixmixa.tbl_user_role_assignments where user_id=%s and role_id=(select id from pixmixa.tbl_user_roles where role_code=%s)",
                         (target, v),
                     )
             elif (
@@ -798,8 +839,9 @@ def modify(r: Request, data: Change):
                 and v
                 and v == member["email"]
             ):
+                service_key()  # Fail before marking the account for purge.
                 # Prevent reactivation while Auth and Storage complete the purge.
-                q("update tbl_profiles set purge_started_at=now() where id=%s", (target,))
+                q("update pixmixa.tbl_profiles set purge_started_at=now() where id=%s", (target,))
             else:
                 raise HTTPException(400, "Check the action and confirmation.")
         else:
