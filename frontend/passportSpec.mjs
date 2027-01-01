@@ -6,6 +6,8 @@ export const countries = {
         title: "Passport · printed",
         mm: [50.8, 50.8],
         head: [25, 35],
+        // State Department paper photo composition template, in mm.
+        eyesFromBottom: [28, 35],
         background: "White or off-white",
         note: "Face the camera directly. Use an unedited, recent color photo. Online renewal has a separate upload process.",
         source: "https://travel.state.gov/en/passports/apply/help/photos.html",

@@ -108,14 +108,27 @@ async function run() {
     const snapshot = () =>
       p.locator(".ppFrame canvas").evaluate((c) => c.toDataURL());
 
-    const initialCrop = await snapshot();
+    const waitFit = () =>
+      p
+        .locator(".ppFit")
+        .filter({ hasNotText: "Finding eyes" })
+        .waitFor({ timeout: 30000 });
+    await waitFit();
+    const adjusted = await snapshot();
+    if (process.env.TEST_BACKGROUND) {
+      assert.ok(Number(await p.getByLabel("Zoom").inputValue()) > 1);
+      await p.getByLabel("Zoom").fill("4");
+      await click("Auto Adjust Photo");
+      await waitFit();
+      assert.ok(adjusted === (await snapshot()));
+    }
     if (process.env.TEST_BACKGROUND) {
       const use = "Use AI reference";
       await btn(use).waitFor({ timeout: 30000 });
       const compare = p.locator(".ppCompare canvas");
       assert.equal(await compare.count(), 2);
       const modified = await compare.last().evaluate((c) => c.toDataURL());
-      assert.ok(initialCrop !== modified);
+      assert.ok(adjusted !== modified);
       await click(use);
       assert.ok((await snapshot()) === modified);
       await select("Single photo format", "PNG");
@@ -142,7 +155,7 @@ async function run() {
       await download(pdf, "reference.pdf");
 
       await click("Restore original");
-      assert.ok(initialCrop === (await snapshot()));
+      assert.ok(adjusted === (await snapshot()));
       await click(use);
       await select("Select Country", "GB");
       await btn(use).waitFor();
@@ -154,7 +167,7 @@ async function run() {
       );
       await select("Select Country", "US");
       await btn(use).waitFor();
-      assert.ok(initialCrop === (await snapshot()));
+      assert.ok(adjusted === (await snapshot()));
     }
     if (process.env.TEST_BACKGROUND) {
       await p
@@ -165,6 +178,8 @@ async function run() {
       await p.locator(".pp input[type=file]").setInputFiles(process.argv[2]);
       await btn("Use AI reference").waitFor();
     }
+    await click("Reset");
+    const initialCrop = await snapshot();
     const vertical = p.getByLabel("Vertical");
     await vertical.fill("-0.65");
     const up = await snapshot();
@@ -307,6 +322,7 @@ async function run() {
       await btn("Use AI reference").tap();
       await btn("Restore original").tap();
     }
+    await btn("Reset").tap();
     await btn("Crop").tap();
     const session = await p.context().newCDPSession(p);
     await boxLocator.scrollIntoViewIfNeeded();
@@ -350,6 +366,7 @@ async function run() {
     assert.ok(Number(await zoom.inputValue()) > 1);
     await btn("Use crop").tap();
     await select("Select Country", "US");
+    await btn("Reset").tap();
     await zoom.fill("2.6");
     const canvas = p.locator(".ppFrame canvas");
     await canvas.scrollIntoViewIfNeeded();

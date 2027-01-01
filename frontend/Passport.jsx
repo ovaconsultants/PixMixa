@@ -1,3 +1,4 @@
+import { fitPortrait, headTarget, projectedHead } from "./passportFit.mjs";
 import PassportBackground from "./PassportBackground.jsx";
 import { cropFrame, dragPhoto, pan } from "./passportMotion.mjs";
 import React, { useState, useRef, useEffect, useLayoutEffect } from "react";
@@ -32,7 +33,7 @@ import {
   dimensions,
   layout,
 } from "./passportSpec.mjs";
-import { crop, inspect } from "./passportQuality";
+import { crop, inspect, locatePortrait } from "./passportQuality";
 import {
   drawPage,
   makePDF,
@@ -92,7 +93,7 @@ export default function Passport() {
     [paper, setPaper] = useState(walgreens),
     [format, setFormat] = useState("JPEG");
   const [image, setImage] = useState(null),
-    [pose, setPose] = useState(fresh),
+    [pose, updatePose] = useState(fresh),
     [check, setCheck] = useState(null),
     [busy, setBusy] = useState(""),
     [error, setError] = useState(""),
@@ -153,7 +154,52 @@ export default function Passport() {
     width,
     height,
   ].join();
-  const disabled = !!busy || !image;
+
+  const [framing, setFraming] = useState({}),
+    [run, reapply] = useState(0);
+  const request = useRef(0);
+  const disabled = !!busy || !image || !!framing.pending;
+  function setPose(next) {
+    request.current++;
+    setFraming((prev) => ({ face: prev.face, manual: true }));
+    updatePose(next);
+  }
+  useLayoutEffect(() => {
+    const id = ++request.current;
+    drag.current = null;
+    if (!image) {
+      setFraming({});
+      return;
+    }
+    const angle = pose.angle;
+    setFraming({ pending: true });
+    const timer = setTimeout(async () => {
+      try {
+        const found = await locatePortrait(image.bitmap, angle);
+        if (id !== request.current) return;
+        const face = {
+          ...found,
+          top:
+            country === "US"
+              ? found.hair
+              : Math.max(
+                  found.hair,
+                  found.forehead - 0.28 * (found.chin - found.forehead),
+                ),
+        };
+        const fit = fitPortrait(face, spec);
+        setFraming({ face, limited: fit.limited });
+        updatePose(fit.pose);
+      } catch (err) {
+        if (id === request.current) setFraming({ error: err.message });
+      }
+    }, 30);
+    return () => {
+      clearTimeout(timer);
+      request.current++;
+    };
+  }, [image, spec, run]);
+
   function remove() {
     setBeforeCrop(null);
     setUploadError("");
@@ -247,7 +293,14 @@ export default function Passport() {
   useLayoutEffect(() => {
     if (!image) return;
     geometry.current = crop(canvas.current, image.bitmap, pose);
+    geometry.current.head = projectedHead(
+      framing.face,
+      image.bitmap,
+      pose,
+      width / height,
+    );
     setCheck(null);
+    if (framing.pending) return;
     let live = true;
     const timer = setTimeout(async () => {
       try {
@@ -267,7 +320,7 @@ export default function Passport() {
       live = false;
       clearTimeout(timer);
     };
-  }, [image, pose, spec, attempt]);
+  }, [image, pose, spec, attempt, framing.pending, framing.face]);
   useEffect(() => {
     if (modal) dialog.current.showModal();
   }, [modal]);
@@ -393,11 +446,13 @@ export default function Passport() {
     : spec.face
       ? "Face fills 80–85% of the frame"
       : "Check head size with your mission";
-  const target = spec.head
-    ? (spec.head[0] + spec.head[1]) / 2 / spec.mm[1]
-    : digital
-      ? 0.825
-      : 0.73;
+  const measuredHead =
+    image && projectedHead(framing.face, image.bitmap, pose, width / height);
+  const guideHead =
+    measuredHead && !framing.manual && !measuredHead.clipped
+      ? measuredHead
+      : null;
+  const target = guideHead?.fraction ?? headTarget(spec);
   return (
     <main className="pp">
       <div className="ppTitle">
@@ -595,6 +650,14 @@ export default function Passport() {
                 Live preview
               </h2>
               <div className="wrap">
+                <button
+                  disabled={disabled}
+                  onClick={() => reapply((n) => n + 1)}
+                  title="Reapply Auto Adjust from the original photo"
+                >
+                  <ScanFace size={16} />
+                  Auto Adjust Photo
+                </button>
                 {beforeCrop ? (
                   <>
                     <button
@@ -624,19 +687,53 @@ export default function Passport() {
                     Crop
                   </button>
                 )}
-                <button disabled={disabled} onClick={() => setPose(fresh)}>
+                <button
+                  disabled={!image || !!busy}
+                  onClick={() => setPose({ ...fresh })}
+                >
                   <RotateCcw size={15} />
                   Reset
                 </button>
               </div>
             </div>
+            {image && (
+              <div
+                className={
+                  framing.error || framing.limited ? "ppFit ppCaution" : "ppFit"
+                }
+                role="status"
+              >
+                {framing.pending
+                  ? "Finding eyes, nose, chin and head outline..."
+                  : framing.error ||
+                    (framing.manual
+                      ? "Manual framing. Choose Auto Adjust Photo to reapply."
+                      : framing.limited
+                        ? "Limited framing. Upload another photo with more space around the head and shoulders, or a closer view if the face is too small."
+                        : "Auto adjusted. Check the hair, chin and shoulders before printing.")}
+                {framing.face &&
+                  !spec.head &&
+                  !spec.face &&
+                  " Head size is an estimate for this format."}
+              </div>
+            )}
             <div
               className={
                 "ppViews" +
+                (image && !beforeCrop ? " comparing" : "") +
                 (digital ? " digital" : "") +
                 (beforeCrop ? " cropping" : "")
               }
             >
+              {image && !beforeCrop && (
+                <div className="ppOriginal">
+                  <h3>Original</h3>
+                  <div className="ppStage">
+                    <img src={image.url} alt="Uncropped original" />
+                  </div>
+                  <small>Full photo</small>
+                </div>
+              )}
               {beforeCrop && (
                 <PassportCrop
                   image={image.bitmap}
@@ -646,7 +743,16 @@ export default function Passport() {
                 />
               )}
               <div>
-                <h3>Passport photo</h3>
+                <h3>
+                  {selected
+                    ? "AI reference"
+                    : image &&
+                        !framing.pending &&
+                        !framing.manual &&
+                        framing.face
+                      ? "Auto adjusted"
+                      : "Passport photo"}
+                </h3>
                 <div className="ppStage">
                   <div
                     className="ppFrame"
@@ -662,6 +768,7 @@ export default function Passport() {
                         ref={canvas}
                         aria-label="Cropped passport photo"
                         onPointerDown={(e) => {
+                          if (disabled) return;
                           e.currentTarget.setPointerCapture(e.pointerId);
                           drag.current = {
                             id: e.pointerId,
@@ -700,6 +807,14 @@ export default function Passport() {
                       <div
                         className="ppMask"
                         style={{
+                          top: guideHead
+                            ? (guideHead.top + target / 2) * 100 + "%"
+                            : undefined,
+                          "--eye": guideHead
+                            ? ((guideHead.eyes - guideHead.top) / target) *
+                                100 +
+                              "%"
+                            : undefined,
                           height: target * 100 + "%",
                           width:
                             Math.min(
@@ -840,6 +955,7 @@ export default function Passport() {
                       min="-1"
                       max="1"
                       step=".005"
+                      disabled={disabled}
                       value={pose[k]}
                       onChange={(e) =>
                         setPose(

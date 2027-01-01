@@ -1,3 +1,4 @@
+import { eyeRange, headRange } from "./passportFit.mjs";
 import { surface } from "./surface";
 import { assess, backgrounds } from "./passportBackground.mjs";
 let segmenter;
@@ -182,16 +183,21 @@ export async function inspect(photo, spec, meta, country) {
   if (box) {
     cx = (box.originX + box.width / 2) / w;
     cy = (box.originY + box.height / 2) / h;
-    const fraction = (box.height * 1.28) / h;
+    const fraction = meta.head?.fraction ?? (box.height * 1.28) / h;
     head = spec.mm
       ? Math.round(fraction * spec.mm[1]) + " mm"
       : Math.round(fraction * 100) + "%";
-    if (Math.abs(cx - 0.5) > 0.065 || cy < 0.34 || cy > 0.62)
+    if (
+      Math.abs((meta.head?.center ?? cx) - 0.5) > 0.065 ||
+      cy < 0.34 ||
+      cy > 0.62
+    )
       warn.push(
         "Center the face horizontally and align the eyes with the guide.",
       );
     if (
-      box.originY - box.height * 0.28 < 0 ||
+      meta.head?.clipped ||
+      (!meta.head && box.originY - box.height * 0.28 < 0) ||
       box.originY + box.height >= h ||
       box.originX < 1 ||
       box.originX + box.width >= w - 1
@@ -199,8 +205,16 @@ export async function inspect(photo, spec, meta, country) {
       warn.push(
         "Part of the head may be outside the photo. Zoom out or retake.",
       );
-    const range =
-      spec.head?.map((n) => n / spec.mm[1]) || spec.face?.map((n) => n / 100);
+    const eyes = eyeRange(spec);
+    if (
+      eyes &&
+      meta.head &&
+      (meta.head.eyes < eyes[0] || meta.head.eyes > eyes[1])
+    )
+      warn.push(
+        "Adjust the eye line to 28-35 mm from the bottom of the photo.",
+      );
+    const range = headRange(spec);
     if (range && (fraction < range[0] || fraction > range[1]))
       warn.push(
         "Estimated head size looks " +
@@ -251,4 +265,142 @@ export async function inspect(photo, spec, meta, country) {
       error: "Background check requires one clearly visible face.",
     };
   return { warn, background, head, faces: faces?.length };
+}
+let landmarker;
+async function landmarkEngine() {
+  const { FaceLandmarker } = await import("@mediapipe/tasks-vision");
+  return FaceLandmarker.createFromOptions(await visionFiles(), {
+    baseOptions: { modelAssetPath: "/passport-landmarks.task" },
+    runningMode: "IMAGE",
+    numFaces: 3,
+    minFaceDetectionConfidence: 0.45,
+  });
+}
+
+export async function locatePortrait(image, angle) {
+  const turned = angle % 180 !== 0,
+    W = turned ? image.height : image.width,
+    H = turned ? image.width : image.height;
+  const scale = Math.min(1, 1280 / Math.max(W, H));
+  const source = surface(W * scale, H * scale);
+  const g = source.getContext("2d");
+  g.translate(source.width / 2, source.height / 2);
+  g.rotate((angle * Math.PI) / 180);
+  g.drawImage(image, (-W * scale) / 2, (-H * scale) / 2, W * scale, H * scale);
+  let faces;
+  try {
+    landmarker ??= landmarkEngine();
+    const engine = await landmarker;
+    faces = engine.detect(source).faceLandmarks;
+    // A distant face can be too small for the full-frame detector.
+    if (!faces.length) {
+      const tile = surface(512, 512),
+        ctx = tile.getContext("2d");
+      const size = Math.min(source.width, source.height) * 0.58;
+      const cols = Math.ceil((source.width - size) / (0.65 * size)),
+        rows = Math.ceil((source.height - size) / (0.65 * size));
+      if (cols * rows <= 12)
+        for (let row = 0; row <= rows; row++)
+          for (let col = 0; col <= cols; col++) {
+            if (!col) await new Promise((resolve) => setTimeout(resolve, 0));
+            const x = ((source.width - size) * col) / cols,
+              y = ((source.height - size) * row) / rows;
+            ctx.drawImage(source, x, y, size, size, 0, 0, 512, 512);
+            for (const mesh of engine.detect(tile).faceLandmarks) {
+              const points = mesh.map((p) => ({
+                x: (x + p.x * size) / source.width,
+                y: (y + p.y * size) / source.height,
+              }));
+              if (
+                !faces.some(
+                  (f) =>
+                    Math.hypot(
+                      (f[1].x - points[1].x) * W,
+                      (f[1].y - points[1].y) * H,
+                    ) <
+                    Math.abs(points[454].x - points[234].x) * W * 0.6,
+                )
+              )
+                faces.push(points);
+            }
+          }
+    }
+  } catch {
+    landmarker = null;
+    throw Error("Face landmarks unavailable. Adjust manually or try again.");
+  }
+  if (faces.length !== 1)
+    throw Error(
+      faces.length
+        ? "Multiple faces detected. Upload a solo portrait."
+        : "No clear face detected. Upload a front-facing portrait with space around the head.",
+    );
+  const mesh = faces[0],
+    px = (i) => mesh[i].x * W,
+    py = (i) => mesh[i].y * H;
+  const eyeY = (py(33) + py(263)) / 2,
+    center = (px(33) + px(263) + px(1)) / 3;
+  const chin = py(152),
+    forehead = py(10),
+    span = chin - forehead;
+  if (!(span > 0 && eyeY > forehead && eyeY < chin))
+    throw Error("Check the orientation and upload an upright portrait.");
+  // The mesh ends at the forehead. Follow the person mask above it to
+  // estimate the visible hair boundary, including on distant portraits.
+  let hair = Math.max(0, forehead - span * 0.24);
+  try {
+    segmenter ??= personEngine();
+    const roi = surface(320, 320),
+      side = span * 2,
+      origin = eyeY - side / 2;
+    roi
+      .getContext("2d")
+      .drawImage(
+        source,
+        (center - side / 2) * scale,
+        origin * scale,
+        side * scale,
+        side * scale,
+        0,
+        0,
+        320,
+        320,
+      );
+    const result = (await segmenter).segment(roi);
+    try {
+      const m = result.confidenceMasks[0],
+        mask = m.getAsFloat32Array();
+      for (let y = Math.floor(m.height * 0.5); y >= 0; y--) {
+        let count = 0;
+        for (let x = Math.floor(m.width * 0.32); x < m.width * 0.68; x++)
+          if (mask[y * m.width + x] > 0.45) count++;
+        if (count < m.width * 0.035) {
+          const edge = origin + (side * (y + 1)) / m.height;
+          if (edge < forehead && edge > forehead - span * 0.6)
+            hair = Math.max(0, edge);
+          break;
+        }
+        if (y === 0 || origin + (side * y) / m.height <= 0) {
+          hair = 0;
+          break;
+        }
+      }
+    } finally {
+      result.close();
+    }
+  } catch {
+    segmenter = null;
+  }
+  return {
+    W,
+    H,
+    angle,
+    center,
+    eyeY,
+    chin,
+    hair,
+    forehead,
+    left: px(234),
+    right: px(454),
+  };
 }
