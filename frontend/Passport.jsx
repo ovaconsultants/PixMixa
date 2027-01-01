@@ -134,13 +134,13 @@ export default function Passport() {
   const index = Math.min(pageIndex, pages.length - 1),
     page = pages[index];
   const [attempt, retry] = useState(0);
-  const selected = !!(check?.selected||check?.glasses);
- function chooseGlasses(edited){
- const ctx=canvas.current.getContext("2d");
- ctx.clearRect(0,0,width,height);
- ctx.drawImage(edited||check.eyewear.photo,0,0);
- setCheck({...check,selected:false,glasses:!!edited});
- }
+  const selected = !!(check?.selected || check?.glasses);
+  function chooseGlasses(edited) {
+    const ctx = canvas.current.getContext("2d");
+    ctx.clearRect(0, 0, width, height);
+    ctx.drawImage(edited || check.eyewear.photo, 0, 0);
+    setCheck({ ...check, selected: false, glasses: !!edited });
+  }
   function choose(value) {
     const ctx = canvas.current.getContext("2d");
     ctx.clearRect(0, 0, width, height);
@@ -986,15 +986,25 @@ export default function Passport() {
               expression. Guides stay out of your photo.
             </p>
           </section>
-          {check?.eyewear&&<PassportEyewear input={check.eyewear} country={country} selected={check.glasses} background={check.selected} choose={chooseGlasses} disabled={disabled} upload={()=>picker.current.click()}/>}
-          {image && (
+          {check?.eyewear && (
+            <PassportEyewear
+              input={check.eyewear}
+              country={country}
+              selected={check.glasses}
+              background={check.selected}
+              choose={chooseGlasses}
+              disabled={disabled}
+              upload={() => picker.current.click()}
+            />
+          )}
+          {image && !check?.glasses && (
             <PassportBackground
               report={check?.background}
               spec={spec}
               country={country}
               selected={!!check?.selected}
               choose={choose}
-              disabled={disabled||!!check?.glasses}
+              disabled={disabled}
               retry={() => retry(attempt + 1)}
             />
           )}

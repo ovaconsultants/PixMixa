@@ -265,17 +265,43 @@ export async function inspect(photo, spec, meta, country) {
       error: "Background check requires one clearly visible face.",
     };
 
- let eyewear;
- if(faces?.length===1&&box){
- const scale=photo.width/w;
- const side=Math.min(photo.width,photo.height,Math.round(Math.max(box.width,box.height)*scale*1.65));
- const [a,b]=faces[0].keypoints||[];
- const eyes=(a&&b?(a.y+b.y)/2:cy-.09)*photo.height;
- const x=Math.max(0,Math.min(photo.width-side,Math.round(cx*photo.width-side/2)));
- const y=Math.max(0,Math.min(photo.height-side,Math.round(eyes-side*.48)));
- eyewear={photo,region:{x,y,side,eyeLine:(eyes-y)/side,faceWidth:box.width*scale/side}};
- }
- return {warn,background,head,faces:faces?.length,eyewear};
+  let eyewear;
+  if (faces?.length === 1 && box) {
+    const scale = photo.width / w;
+    const side = Math.min(
+      photo.width,
+      photo.height,
+      Math.round(Math.max(box.width, box.height) * scale * 1.65),
+    );
+    const [a, b] = faces[0].keypoints || [];
+    const eyes = (a && b ? (a.y + b.y) / 2 : cy - 0.09) * photo.height;
+    const x = Math.max(
+      0,
+      Math.min(photo.width - side, Math.round(cx * photo.width - side / 2)),
+    );
+    const y = Math.max(
+      0,
+      Math.min(photo.height - side, Math.round(eyes - side * 0.48)),
+    );
+    eyewear = {
+      photo,
+      region: {
+        x,
+        y,
+        side,
+        eyes:
+          a && b
+            ? [a, b].map((p) => [
+                (p.x * photo.width - x) / side,
+                (p.y * photo.height - y) / side,
+              ])
+            : [],
+        eyeLine: (eyes - y) / side,
+        faceWidth: (box.width * scale) / side,
+      },
+    };
+  }
+  return { warn, background, head, faces: faces?.length, eyewear };
 }
 let landmarker;
 async function landmarkEngine() {
