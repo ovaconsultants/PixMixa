@@ -43,3 +43,12 @@ class GuestTest(unittest.TestCase):
                     "/api/assistant/plan", json={"prompt": "crop"}
                 )
                 self.assertEqual(response.status_code, 401)
+
+    @patch.dict(os.environ, {"PIX_GUEST_MODE": "false", "PIX_ALLOW_GUEST": "true"}, clear=True)
+    def test_guest_alongside_accounts(self):
+        with patch("planner.run_plan", return_value={"operations": []}), patch("accounts.report"):
+            path = "/api/assistant/plan"
+            self.assertEqual(self.client.post(path, json={"prompt": "crop"}).status_code, 200)
+            self.assertEqual(self.client.post(path, headers={"Authorization": "invalid"}).status_code, 401)
+            for path in ("me", "admin/users", "contact", "avatar"):
+                self.assertEqual(self.client.get("/api/account/" + path).status_code, 401)

@@ -183,3 +183,37 @@
 .account button:disabled {
   opacity: 0.5;
 }
+
+.guestLinks {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  white-space: nowrap;
+}
+.guestLinks span, .guestNote, .guestEntry small, .accountIdentity small {
+  color: var(--muted);
+}
+.guestLinks a:last-child {
+  background: var(--purple);
+  color: white;
+  padding: 9px 16px;
+  border-radius: 10px;
+}
+.guestNote { margin: 8px 0 22px; line-height: 1.5; }
+.guestEntry, .accountIdentity {
+  display: grid;
+  gap: 6px;
+  overflow-wrap: anywhere;
+}
+.guestEntry {
+  border-top: 1px solid var(--line);
+  padding-top: 18px;
+  text-align: center;
+}
+.guestEntry a { color: var(--purple); font-weight: 700; }
+.accountIdentity { padding: 9px; border-bottom: 1px solid var(--line); }
+@media (max-width: 980px) {
+  header nav:has(.guestLinks) { height: auto; flex-wrap: wrap; padding: 10px 0; gap: 10px; }
+  .guestLinks { order: 6; width: 100%; border-top: 1px solid var(--line); padding-top: 8px; }
+  .guestLinks span { margin-right: auto; }
+}

@@ -4,6 +4,7 @@ const assert = require("node:assert/strict");
 const path = require("node:path");
 async function test() {
   process.chdir(path.join(__dirname, "frontend"));
+  process.env.VITE_PIX_ALLOW_GUEST = "true";
   process.env.VITE_SUPABASE_URL = "https://example.supabase.co";
   process.env.VITE_SUPABASE_ANON_KEY = "fixture";
   process.env.VITE_API_BASE_URL = "https://api.example.org";
@@ -67,9 +68,15 @@ async function test() {
                 : [],
       });
     });
-    await p.goto(origin + "video-editor");
+    await p.goto(origin + "profile");
     await p.waitForURL("**/login");
-    await p.goto(origin + "signup");
+    await p.getByText("Continue as guest").click();
+    await p.locator(".choices").waitFor();
+    await p.locator(".guestLinks a[href='/login']").click();
+    await p.getByText("Continue as guest").click();
+    await p.goto(origin + "video-editor");
+    await p.locator("input[type=file]").first().waitFor({state: "attached"});
+    await p.locator(".guestLinks a[href='/signup']").click();
     const fill = (key, value) => p.locator("[name=" + key + "]").fill(value);
     const submit = () => p.locator("form .primary").first().click();
     await fill("first_name", "Test");

@@ -1,3 +1,4 @@
+import { auth } from "./account";
 import { Library, load } from "./Projects";
 import React, { lazy, Suspense, useState } from "react";
 import { createRoot } from "react-dom/client";
@@ -18,10 +19,13 @@ const Video = lazy(() => import("./src"));
 const Photo = lazy(() => import("./Photo"));
 const Passport = lazy(() => import("./Passport"));
 const type = location.pathname.split("/")[1].split("-")[0];
-function Dashboard() {
+function Dashboard({ user }) {
   return (
     <main className="dash">
-      <small>YOUR WORKSPACE</small>
+      <small>{user ? "YOUR WORKSPACE" : "GUEST WORKSPACE"}</small>
+      {!user && auth && (
+        <p className="guestNote">Guest projects stay in this browser. Log in to open your personal workspace.</p>
+      )}
       <h1>What will you create?</h1>
       <div className="choices">
         {[
@@ -105,7 +109,13 @@ function Studio({user}) {
             <ContactRound size={19} />
             Passport Photo Maker
           </a>
-          {user && <Menu user={user}/>}
+          {user ? <Menu user={user}/> : auth && (
+            <div className="guestLinks">
+              <span>Guest</span>
+              <a href="/login">Log in</a>
+              <a href="/signup">Sign up</a>
+            </div>
+          )}
           <button
             title="Switch theme"
             onClick={() => {
@@ -127,7 +137,7 @@ function Studio({user}) {
         ) : type === "photo" ? (
           <Photo initial={project} />
         ) : (
-          <Dashboard />
+          <Dashboard user={user} />
         )}
       </Suspense>
     </>

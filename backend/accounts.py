@@ -289,7 +289,11 @@ def install(app: FastAPI):
         r.state.uid = r.state.sid = None
         failure = None
         path = r.scope["path"]
-        r.state.guest = guest_mode()
+        r.state.guest = guest_mode() or (
+            os.getenv("PIX_ALLOW_GUEST") == "true"
+            and guest_editor(path)
+            and "authorization" not in r.headers
+        )
         try:
             if r.state.guest:
                 if path not in {"/", "/api/health"} and not guest_editor(path):

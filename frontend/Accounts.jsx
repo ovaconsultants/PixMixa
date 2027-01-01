@@ -2,6 +2,8 @@ import React, { useState, useEffect, lazy, Suspense } from "react";
 import { CircleUserRound, Clapperboard } from "lucide-react";
 import {
   guest,
+  allowGuest,
+  enterGuest,
   leaving,
   auth,
   account,
@@ -236,12 +238,19 @@ function Public() {
               </a>
             ))}
         </div>
+        {allowGuest && (
+          <div className="guestEntry">
+            <a href="/">Continue as guest</a>
+            <small>Try the editors. Guest projects stay in this browser, separate from your account.</small>
+          </div>
+        )}
       </section>
     </main>
   );
 }
 export function Gate({ children }) {
   const [user, set] = useState(null),
+    [browsing, browse] = useState(false),
     [problem, warn] = useState("");
   useEffect(() => {
     if (!auth || page === "reset") return;
@@ -255,7 +264,14 @@ export function Gate({ children }) {
         const session = (await auth.getSession()).data.session;
         if (!live) return;
         if (!session) {
-          if (!titles[page]) location.replace("/login");
+          if (allowGuest && ["dashboard", "photo", "video", "passport"].includes(page)) {
+            enterGuest();
+            browse(true);
+          } else if (!titles[page]) location.replace("/login");
+          return;
+        }
+        if (guest) {
+          location.reload();
           return;
         }
         const profile = await refresh();
@@ -303,6 +319,7 @@ export function Gate({ children }) {
     }, 60000);
     document.addEventListener("visibilitychange", check);
     const { data } = auth.onAuthStateChange((event, session) => {
+      if (guest && session) location.reload();
       if (!leaving && event === "SIGNED_OUT" && !titles[page])
         location.replace("/login");
     });
@@ -317,7 +334,8 @@ export function Gate({ children }) {
   useEffect(() => {
     if (user) track("PAGE_VIEW");
   }, [user]);
-  if (guest) {
+  if (browsing) return children(null);
+  if (guest && !auth) {
     if (titles[page] || ["profile", "contact", "admin"].includes(page)) {
       return (
         <main className="account">
@@ -361,6 +379,10 @@ export function Menu({ user }) {
         <CircleUserRound />
       </summary>
       <div>
+        <div className="accountIdentity">
+          <strong>{[user.first_name, user.last_name].filter(Boolean).join(" ") || "My account"}</strong>
+          <small>{user.email}</small>
+        </div>
         {Object.entries({
           "/": "Dashboard",
           "/photo-editor": "Image Editor",
@@ -408,6 +430,8 @@ function Profile({ user }) {
             {user.status} · Joined{" "}
             {new Date(user.created_at).toLocaleDateString()}
           </p>
+          <p>Roles: {user.roles?.join(", ") || "User"}</p>
+          <p>Session expires {new Date(user.expires).toLocaleString()}</p>
           <p>
             Last login{" "}
             {user.last_login

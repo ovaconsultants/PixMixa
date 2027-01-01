@@ -1,7 +1,8 @@
 import { createClient } from "@supabase/supabase-js";
 import { apiUrl, configureApi } from "./api.mjs";
 const { VITE_SUPABASE_URL: url, VITE_SUPABASE_ANON_KEY: key } = import.meta.env;
-export const guest =
+export const allowGuest = import.meta.env.VITE_PIX_ALLOW_GUEST === "true";
+export let guest =
   import.meta.env.VITE_PIX_GUEST_MODE === "true" ||
   (!url && !key && import.meta.env.VITE_PIX_GUEST_MODE !== "false");
 export const auth =
@@ -32,6 +33,10 @@ async function token() {
   return session?.access_token;
 }
 if (!guest) configureApi(token, () => location.replace("/login"));
+export function enterGuest() {
+  guest = true;
+  configureApi(undefined, undefined);
+}
 export async function account(path, data) {
   const access = await token();
   const headers = access ? { Authorization: "Bearer " + access } : {};
