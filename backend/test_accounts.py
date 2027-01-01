@@ -31,7 +31,15 @@ class Accounts(unittest.TestCase):
             (Path(__file__).resolve().parents[1] / "supabase/migrations").glob("*.sql")
         ):
             cls.db.execute(migration.read_text())
-        cls.db.execute("set search_path=pix,pg_catalog")
+        cls.db.execute("set search_path=pixmixa,pg_catalog")
+
+    def test_table_names(self):
+        tables = self.db.execute(
+            "select tablename, rowsecurity from pg_tables where schemaname='pixmixa'"
+        ).fetchall()
+        self.assertEqual(len(tables), 15)
+        self.assertTrue(all(name.startswith("tbl_") and secured for name, secured in tables))
+        self.assertIn(("tbl_profiles", True), tables)
 
     def test_access(self):
         q = self.db.execute
@@ -44,12 +52,12 @@ class Accounts(unittest.TestCase):
                 (uid, hours),
             )
         self.assertEqual(q("select count(*) from valid_sessions").fetchone()[0], 1)
-        q("update profiles set status='SUSPENDED' where id=%s", (uid,))
+        q("update tbl_profiles set status='SUSPENDED' where id=%s", (uid,))
         self.assertFalse(q("select * from valid_sessions").fetchall())
-        q("update profiles set status='ACTIVE' where id=%s", (uid,))
+        q("update tbl_profiles set status='ACTIVE' where id=%s", (uid,))
         q("set role pix_api")
         q(
-            "insert into user_activity_logs(user_id,activity_type) values(%s,'PAGE_VIEW')",
+            "insert into tbl_user_activity_logs(user_id,activity_type) values(%s,'PAGE_VIEW')",
             (uid,),
         )
         self.assertEqual(
@@ -57,7 +65,7 @@ class Accounts(unittest.TestCase):
         )
         for event in ["IMAGE_EDIT", "VIDEO_EDIT", "AI_PROMPT"]:
             q(
-                "insert into user_activity_logs(user_id,activity_type) values(%s,%s)",
+                "insert into tbl_user_activity_logs(user_id,activity_type) values(%s,%s)",
                 (uid, event),
             )
         self.assertEqual(
@@ -68,16 +76,16 @@ class Accounts(unittest.TestCase):
         )
         with self.assertRaises(psycopg.errors.ForeignKeyViolation):
             q(
-                "insert into user_activity_logs(user_id,activity_type) values(gen_random_uuid(),'LOGIN')"
+                "insert into tbl_user_activity_logs(user_id,activity_type) values(gen_random_uuid(),'LOGIN')"
             )
         q("reset role")
         for role in ["authenticated", "anon"]:
             q("set role " + role)
             for sql in [
-                "select * from pix.profiles",
-                "select * from pix.vw_admin_dashboard_statistics",
-                "select pix.cleanup()",
-                "delete from pix.user_role_assignments",
+                "select * from pixmixa.tbl_profiles",
+                "select * from pixmixa.vw_admin_dashboard_statistics",
+                "select pixmixa.cleanup()",
+                "delete from pixmixa.tbl_user_role_assignments",
             ]:
                 with self.assertRaises(psycopg.errors.InsufficientPrivilege):
                     q(sql)
@@ -171,7 +179,7 @@ class Accounts(unittest.TestCase):
                 )
             self.assertEqual(
                 q(
-                    "select success from login_history where user_id=%s order by created_at",
+                    "select success from tbl_login_history where user_id=%s order by created_at",
                     (member,),
                 ).fetchall(),
                 [(False,), (True,)],
@@ -186,7 +194,7 @@ class Accounts(unittest.TestCase):
                 403,
             )
             q(
-                "insert into user_role_assignments(user_id,role_id) select %s,id from user_roles where role_code='SUPER_ADMIN'",
+                "insert into tbl_user_role_assignments(user_id,role_id) select %s,id from tbl_user_roles where role_code='SUPER_ADMIN'",
                 (admin,),
             )
             for section in [*accounts.reports, "roles"]:
@@ -227,7 +235,7 @@ class Accounts(unittest.TestCase):
                 pid = post("prompt", text=text, category="general").json()["id"]
                 self.assertEqual(
                     q(
-                        "select prompt_text from ai_prompts where id=%s", (pid,)
+                        "select prompt_text from tbl_ai_prompts where id=%s", (pid,)
                     ).fetchone()[0],
                     expected,
                 )
@@ -245,18 +253,18 @@ class Accounts(unittest.TestCase):
                     )
             with patch("planner.run_plan", return_value={"operations": []}):
                 pid = post("prompt", text="test", category="general").json()["id"]
-                count = q("select count(*) from ai_prompts").fetchone()[0]
+                count = q("select count(*) from tbl_ai_prompts").fetchone()[0]
                 for headers, increment in [({**mh, "X-Prompt-ID": pid}, 0), (mh, 1)]:
                     res = client.post(
                         "/api/assistant/plan", headers=headers, json={"prompt": "test"}
                     )
                     self.assertEqual(res.status_code, 200, res.text)
                     self.assertEqual(
-                        q("select count(*) from ai_prompts").fetchone()[0],
+                        q("select count(*) from tbl_ai_prompts").fetchone()[0],
                         count + increment,
                     )
             self.assertEqual(post("forget").status_code, 200)
-            self.assertEqual(q("select count(*) from ai_prompts").fetchone()[0], 0)
+            self.assertEqual(q("select count(*) from tbl_ai_prompts").fetchone()[0], 0)
             self.assertEqual(
                 post("event", kind="VIDEO_TRIM", module="video").status_code, 200
             )
@@ -264,7 +272,7 @@ class Accounts(unittest.TestCase):
                 post("fault", {}, module="auth", code="AUTH").status_code, 200
             )
             self.assertTrue(
-                q("select * from application_errors where error_code='AUTH'").fetchone()
+                q("select * from tbl_application_errors where error_code='AUTH'").fetchone()
             )
             self.assertEqual(
                 post(

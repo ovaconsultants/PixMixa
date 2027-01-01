@@ -76,7 +76,7 @@ def database():
         row_factory=dict_row,
     ) as conn:
         conn.execute("set local role pix_api")
-        conn.execute("set local search_path=pix,pg_catalog")
+        conn.execute("set local search_path=pixmixa,pg_catalog")
         conn.execute("set local time zone 'UTC'")
         conn.execute("set local statement_timeout='8s'")
         yield conn.execute
@@ -98,21 +98,21 @@ def supabase(method, path, *, token=None, privileged=False, **kwargs):
 
 def event(q, r, kind, module="account"):
     q(
-        """insert into user_activity_logs(user_id,session_id,activity_type,module_name,request_id)
+        """insert into tbl_user_activity_logs(user_id,session_id,activity_type,module_name,request_id)
          values(%s,%s,%s,%s,%s)""",
         (r.state.uid, r.state.sid, kind, module, r.state.rid),
     )
     if kind not in ("ERROR", "LOGIN_FAILURE", "LOGOUT", "LOGIN"):
-        q("update profiles set last_activity=now() where id=%s", (r.state.uid,))
+        q("update tbl_profiles set last_activity=now() where id=%s", (r.state.uid,))
 
 
 def limit(q, r, kind, n, identity=None):
     source = identity or r.state.uid or (r.client.host if r.client else "unknown")
     key = kind + hashlib.sha256(str(source).encode()).hexdigest()
     hits = q(
-        """insert into rate_limits(key,hits) values(%s,1) on conflict(key) do update
-      set hits=case when rate_limits.created_at<now()-interval '10 minutes' then 1 else rate_limits.hits+1 end,
-      created_at=case when rate_limits.created_at<now()-interval '10 minutes' then now() else rate_limits.created_at end
+        """insert into tbl_rate_limits(key,hits) values(%s,1) on conflict(key) do update
+      set hits=case when tbl_rate_limits.created_at<now()-interval '10 minutes' then 1 else tbl_rate_limits.hits+1 end,
+      created_at=case when tbl_rate_limits.created_at<now()-interval '10 minutes' then now() else tbl_rate_limits.created_at end
       returning hits""",
         (key,),
     ).fetchone()["hits"]
@@ -149,14 +149,14 @@ def bind_session(r, user, token, password_login=False):
         profile = q(
             """select m.*,s.expires from members m join valid_sessions s on s.user_id=m.id
                      where m.id=%s and s.id=%s and not exists
-                     (select 1 from user_sessions where id=s.id and ended_at is not null)""",
+                     (select 1 from tbl_user_sessions where id=s.id and ended_at is not null)""",
             (uid, sid),
         ).fetchone()
         if not profile:
             raise HTTPException(401)
         r.state.uid, r.state.sid, r.state.profile = uid, sid, profile
         q(
-            """insert into user_sessions(id,user_id,created_at)
+            """insert into tbl_user_sessions(id,user_id,created_at)
              select id,user_id,created_at from valid_sessions where id=%s
              on conflict do nothing returning id""",
             (sid,),
@@ -164,12 +164,12 @@ def bind_session(r, user, token, password_login=False):
         if (
             password_login
             and q(
-                "insert into login_history(user_id,session_id,success,request_id) values(%s,%s,true,%s) on conflict do nothing returning id",
+                "insert into tbl_login_history(user_id,session_id,success,request_id) values(%s,%s,true,%s) on conflict do nothing returning id",
                 (uid, sid, r.state.rid),
             ).fetchone()
         ):
             profile["last_login"] = q(
-                "update profiles set last_login=now() where id=%s returning last_login",
+                "update tbl_profiles set last_login=now() where id=%s returning last_login",
                 (uid,),
             ).fetchone()["last_login"]
             event(q, r, "LOGIN")
@@ -182,7 +182,7 @@ def error_record(q, r, module, code, severity="ERROR", exc=None):
         f"{os.path.basename(f.filename)}:{f.lineno} {f.name}" for f in frames
     )
     return q(
-        """insert into application_errors(user_id,session_id,request_id,module_name,error_code,
+        """insert into tbl_application_errors(user_id,session_id,request_id,module_name,error_code,
       severity,error_type,error_message,stack_trace,api_endpoint,environment)
       values(%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s) returning id""",
         (
@@ -316,8 +316,8 @@ def login(r: Request, data: Credentials):
         raise HTTPException(503)
     with database() as q:
         q(
-            """insert into login_history(user_id,success,request_id)
-             values((select id from profiles where lower(email)=lower(%s) limit 1),false,%s)""",
+            """insert into tbl_login_history(user_id,success,request_id)
+             values((select id from tbl_profiles where lower(email)=lower(%s) limit 1),false,%s)""",
             (data.email, r.state.rid),
         )
         event(q, r, "LOGIN_FAILURE")
@@ -329,14 +329,14 @@ def login(r: Request, data: Credentials):
 @router.get("/me")
 def me(r: Request):
     with database() as q:
-        q("update user_sessions set last_seen=now() where id=%s", (r.state.sid,))
-        return {**r.state.profile, **q("select prompt_days from retention").fetchone()}
+        q("update tbl_user_sessions set last_seen=now() where id=%s", (r.state.sid,))
+        return {**r.state.profile, **q("select prompt_days from tbl_retention").fetchone()}
 
 
 @router.post("/logout")
 def logout(r: Request):
     with database() as q:
-        q("update user_sessions set ended_at=now() where id=%s", (r.state.sid,))
+        q("update tbl_user_sessions set ended_at=now() where id=%s", (r.state.sid,))
         event(q, r, "LOGOUT")
 
 
@@ -351,13 +351,13 @@ class Personal(BaseModel):
 def profile(r: Request, data: Personal):
     with database() as q:
         q(
-            """update profiles set first_name=%s,last_name=%s,phone=%s,updated_by=id,
+            """update tbl_profiles set first_name=%s,last_name=%s,phone=%s,updated_by=id,
            consent_at=case when %s then coalesce(consent_at,now()) end where id=%s""",
             (data.first_name, data.last_name, data.phone, data.consent, r.state.uid),
         )
         if not data.consent:
             q(
-                "update ai_prompts set prompt_text=null where user_id=%s and prompt_text is not null",
+                "update tbl_ai_prompts set prompt_text=null where user_id=%s and prompt_text is not null",
                 (r.state.uid,),
             )
         event(q, r, "PROFILE_UPDATE")
@@ -366,8 +366,8 @@ def profile(r: Request, data: Personal):
 @router.post("/forget")
 def forget(r: Request):
     with database() as q:
-        q("update profiles set consent_at=null where id=%s", (r.state.uid,))
-        q("delete from ai_prompts where user_id=%s", (r.state.uid,))
+        q("update tbl_profiles set consent_at=null where id=%s", (r.state.uid,))
+        q("delete from tbl_ai_prompts where user_id=%s", (r.state.uid,))
 
 
 bucket = "/storage/v1/object/pixmixa-avatars/"
@@ -403,7 +403,7 @@ def upload(r: Request, file: UploadFile):
         headers={"Content-Type": "image/webp", "x-upsert": "true"},
     ).raise_for_status()
     with database() as q:
-        q("update profiles set avatar=%s where id=%s", (key, r.state.uid))
+        q("update tbl_profiles set avatar=%s where id=%s", (key, r.state.uid))
         event(q, r, "PROFILE_UPDATE")
 
 
@@ -497,9 +497,9 @@ def prompt(r: Request, data: Prompt):
             else data.text
         )
         return q(
-            """insert into ai_prompts(user_id,session_id,prompt_text,prompt_category,execution_status)
+            """insert into tbl_ai_prompts(user_id,session_id,prompt_text,prompt_category,execution_status)
            select id,%s,case when consent_at is not null then nullif(%s,'') end,%s,'PENDING'
-           from (select id,consent_at from profiles where id=%s for update) p returning id""",
+           from (select id,consent_at from tbl_profiles where id=%s for update) p returning id""",
             (r.state.sid, safe, data.category, r.state.uid),
         ).fetchone()
 
@@ -513,7 +513,7 @@ def start_plan(r: Request, text: str):
     if supplied:
         with database() as q:
             if q(
-                """update ai_prompts set planner_request_id=%s where id=%s and user_id=%s
+                """update tbl_ai_prompts set planner_request_id=%s where id=%s and user_id=%s
                  and session_id=%s and execution_status='PENDING' and planner_request_id is null
                  and created_at>now()-interval '5 minutes' returning id""",
                 (r.state.rid, supplied, r.state.uid, r.state.sid),
@@ -538,7 +538,7 @@ def outcome(r: Request, data: Outcome):
             else None
         )
         if not q(
-            """update ai_prompts set execution_time_ms=%s,execution_status=%s,ai_model=%s,error_id=%s
+            """update tbl_ai_prompts set execution_time_ms=%s,execution_status=%s,ai_model=%s,error_id=%s
            where id=%s and user_id=%s and session_id=%s and execution_status='PENDING' returning id""",
             (
                 data.ms,
@@ -567,7 +567,7 @@ def contact(r: Request, data: Contact):
     with database() as q:
         limit(q, r, "contact", 4)
         q(
-            """insert into contact_messages(user_id,email,name,phone,subject,message)
+            """insert into tbl_contact_messages(user_id,email,name,phone,subject,message)
              values(%s,%s,%s,%s,%s,%s)""",
             (
                 r.state.uid,
@@ -585,7 +585,7 @@ def contact(r: Request, data: Contact):
 def inbox(r: Request):
     with database() as q:
         return q(
-            "select subject,message,status,created_at from contact_messages where user_id=%s order by created_at desc limit 100",
+            "select subject,message,status,created_at from tbl_contact_messages where user_id=%s order by created_at desc limit 100",
             (r.state.uid,),
         ).fetchall()
 
@@ -598,9 +598,9 @@ def authorized(r, permission, action, target=None):
         ).fetchone()
         if not actor or permission not in actor["permissions"]:
             raise HTTPException(403, "Permission required.")
-        q("select set_config('pix.actor',%s,true)", (str(r.state.uid),))
+        q("select set_config('pixmixa.actor',%s,true)", (str(r.state.uid),))
         q(
-            "insert into audit_log(actor,operation,details) values(%s,%s,%s)",
+            "insert into tbl_audit_log(actor,operation,details) values(%s,%s,%s)",
             (r.state.uid, action, Jsonb({"target": str(target) if target else None})),
         )
         yield q, actor
@@ -617,14 +617,14 @@ reports = {
     "logins": ("vw_daily_login_statistics", "day"),
     "registrations": ("vw_user_registration_statistics", "day"),
     "prompts": ("vw_ai_prompt_usage", "day"),
-    "history": ("ai_prompts", "created_at"),
-    "errors": ("application_errors", "created_at"),
+    "history": ("tbl_ai_prompts", "created_at"),
+    "errors": ("tbl_application_errors", "created_at"),
     "frequency": ("vw_application_error_summary", "day"),
-    "messages": ("contact_messages", "created_at"),
-    "audit": ("audit_log", "created_at"),
-    "activity": ("user_activity_logs", "created_at"),
-    "signins": ("login_history", "created_at"),
-    "sessions": ("user_sessions", "created_at"),
+    "messages": ("tbl_contact_messages", "created_at"),
+    "audit": ("tbl_audit_log", "created_at"),
+    "activity": ("tbl_user_activity_logs", "created_at"),
+    "signins": ("tbl_login_history", "created_at"),
+    "sessions": ("tbl_user_sessions", "created_at"),
 }
 permissions = {
     "weekly": "reports",
@@ -657,9 +657,9 @@ def records(
 ):
     if section == "roles":
         with authorized(r, "roles", "read_roles") as (q, _):
-            return q("""select permission_code,permission_name,exists(select from role_permissions rp
-             join user_roles ur on ur.id=rp.role_id where ur.role_code='ADMIN' and rp.permission_id=p.id) enabled
-             from permissions p where permission_code not in ('roles','purge') order by permission_name""").fetchall()
+            return q("""select permission_code,permission_name,exists(select from tbl_role_permissions rp
+             join tbl_user_roles ur on ur.id=rp.role_id where ur.role_code='ADMIN' and rp.permission_id=p.id) enabled
+             from tbl_permissions p where permission_code not in ('roles','purge') order by permission_name""").fetchall()
     if section not in reports or not 0 <= page <= 100000:
         raise HTTPException(404)
     table, order = reports[section]
@@ -668,7 +668,7 @@ def records(
     values = []
     if section == "users":
         fields = """id,first_name,last_name,email,phone,roles,status,created_at,last_login,last_activity,
-             (select count(*) from login_history where user_id=members.id and success) total_logins"""
+             (select count(*) from tbl_login_history where user_id=members.id and success) total_logins"""
         if search:
             where.append("concat_ws(' ',id,first_name,last_name,email,phone) ilike %s")
             values.append("%" + search[:150] + "%")
@@ -739,16 +739,16 @@ def modify(r: Request, data: Change):
         if perm in ("roles", "purge") and not superior:
             raise HTTPException(403)
         if a == "resolve":
-            q("update application_errors set resolved_at=now() where id=%s", (target,))
+            q("update tbl_application_errors set resolved_at=now() where id=%s", (target,))
         elif a == "message" and v in ("NEW", "IN_PROGRESS", "RESOLVED", "CLOSED"):
             q(
-                """update contact_messages set status=%s,admin_notes=%s,
+                """update tbl_contact_messages set status=%s,admin_notes=%s,
                  resolved_at=case when %s in ('RESOLVED','CLOSED') then now() end where id=%s""",
                 (v, data.notes, v, target),
             )
         elif a in ("enable", "disable") and v not in ("roles", "purge"):
             ids = q(
-                """select r.id role,p.id permission from user_roles r cross join permissions p
+                """select r.id role,p.id permission from tbl_user_roles r cross join tbl_permissions p
                      where role_code='ADMIN' and permission_code=%s""",
                 (v,),
             ).fetchone()
@@ -756,16 +756,16 @@ def modify(r: Request, data: Change):
                 raise HTTPException(400)
             q(
                 (
-                    "insert into role_permissions(role_id,permission_id) values(%s,%s) on conflict do nothing"
+                    "insert into tbl_role_permissions(role_id,permission_id) values(%s,%s) on conflict do nothing"
                     if a == "enable"
-                    else "delete from role_permissions where role_id=%s and permission_id=%s"
+                    else "delete from tbl_role_permissions where role_id=%s and permission_id=%s"
                 ),
                 (ids["role"], ids["permission"]),
             )
         elif a in ("status", "grant", "revoke", "purge"):
             if target == r.state.uid or not target:
                 raise HTTPException(403, "Cannot modify your own account here.")
-            q("select id from profiles where id=%s for update", (target,))
+            q("select id from tbl_profiles where id=%s for update", (target,))
             member = q("select * from members where id=%s", (target,)).fetchone()
             if not member or (not superior and set(member["roles"]) - {"USER"}):
                 raise HTTPException(403, "A super administrator is required.")
@@ -773,23 +773,23 @@ def modify(r: Request, data: Change):
                 raise HTTPException(409, "Permanent deletion has started.")
             if a == "status" and v in ("ACTIVE", "INACTIVE", "SUSPENDED", "DELETED"):
                 q(
-                    """update profiles set status=%s,updated_by=%s,revoked_before=now() where id=%s""",
+                    """update tbl_profiles set status=%s,updated_by=%s,revoked_before=now() where id=%s""",
                     (v, r.state.uid, target),
                 )
                 q(
-                    "update user_sessions set ended_at=now() where user_id=%s and ended_at is null",
+                    "update tbl_user_sessions set ended_at=now() where user_id=%s and ended_at is null",
                     (target,),
                 )
             elif a in ("grant", "revoke") and v in ("ADMIN", "SUPER_ADMIN"):
                 if a == "grant":
                     q(
-                        """insert into user_role_assignments(user_id,role_id,assigned_by)
-                      select %s,id,%s from user_roles where role_code=%s on conflict do nothing""",
+                        """insert into tbl_user_role_assignments(user_id,role_id,assigned_by)
+                      select %s,id,%s from tbl_user_roles where role_code=%s on conflict do nothing""",
                         (target, r.state.uid, v),
                     )
                 else:
                     q(
-                        "delete from user_role_assignments where user_id=%s and role_id=(select id from user_roles where role_code=%s)",
+                        "delete from tbl_user_role_assignments where user_id=%s and role_id=(select id from tbl_user_roles where role_code=%s)",
                         (target, v),
                     )
             elif (
@@ -799,7 +799,7 @@ def modify(r: Request, data: Change):
                 and v == member["email"]
             ):
                 # Prevent reactivation while Auth and Storage complete the purge.
-                q("update profiles set purge_started_at=now() where id=%s", (target,))
+                q("update tbl_profiles set purge_started_at=now() where id=%s", (target,))
             else:
                 raise HTTPException(400, "Check the action and confirmation.")
         else:
