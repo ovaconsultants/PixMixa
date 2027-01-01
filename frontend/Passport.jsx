@@ -1,3 +1,4 @@
+import PassportEyewear from "./PassportEyewear.jsx";
 import { fitPortrait, headTarget, projectedHead } from "./passportFit.mjs";
 import PassportBackground from "./PassportBackground.jsx";
 import { cropFrame, dragPhoto, pan } from "./passportMotion.mjs";
@@ -133,7 +134,13 @@ export default function Passport() {
   const index = Math.min(pageIndex, pages.length - 1),
     page = pages[index];
   const [attempt, retry] = useState(0);
-  const selected = !!check?.selected;
+  const selected = !!(check?.selected||check?.glasses);
+ function chooseGlasses(edited){
+ const ctx=canvas.current.getContext("2d");
+ ctx.clearRect(0,0,width,height);
+ ctx.drawImage(edited||check.eyewear.photo,0,0);
+ setCheck({...check,selected:false,glasses:!!edited});
+ }
   function choose(value) {
     const ctx = canvas.current.getContext("2d");
     ctx.clearRect(0, 0, width, height);
@@ -462,7 +469,7 @@ export default function Passport() {
         </div>
         <span>
           <ShieldCheck size={18} />
-          Your photo stays on this device
+          Local checks / Optional server editing
         </span>
       </div>
       <div className="ppGrid">
@@ -979,14 +986,15 @@ export default function Passport() {
               expression. Guides stay out of your photo.
             </p>
           </section>
+          {check?.eyewear&&<PassportEyewear input={check.eyewear} country={country} selected={check.glasses} background={check.selected} choose={chooseGlasses} disabled={disabled} upload={()=>picker.current.click()}/>}
           {image && (
             <PassportBackground
               report={check?.background}
               spec={spec}
               country={country}
-              selected={selected}
+              selected={!!check?.selected}
               choose={choose}
-              disabled={disabled}
+              disabled={disabled||!!check?.glasses}
               retry={() => retry(attempt + 1)}
             />
           )}
@@ -1039,7 +1047,7 @@ export default function Passport() {
                   !check.background?.preview && (
                     <p>
                       <CheckCircle2 size={16} />
-                      No obvious issues detected.
+                      No obvious framing or lighting issues detected.
                     </p>
                   )}
               </>

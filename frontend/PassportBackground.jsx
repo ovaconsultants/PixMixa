@@ -1,7 +1,7 @@
 ﻿import React, { useLayoutEffect, useRef } from "react";
 import { backgrounds } from "./passportBackground.mjs";
 
-function Photo({ source, label }) {
+export function Photo({ source, label }) {
   const ref = useRef();
   useLayoutEffect(() => {
     ref.current.getContext("2d").drawImage(source, 0, 0);
