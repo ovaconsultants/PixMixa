@@ -1,0 +1,693 @@
+.pp {
+  padding-top: 30px;
+  padding-bottom: 60px;
+  --accent: #6844de;
+}
+.ppTitle,
+.ppRow,
+.ppAdjust,
+.ppBtns,
+.ppPager,
+.ppPan,
+.ppDrop,
+.ppTitle span,
+.ppChecks span,
+.pp a {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.ppTitle,
+.ppRow {
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+.ppTitle {
+  margin-bottom: 23px;
+}
+.ppTitle small {
+  font-weight: 750;
+  font-size: 11px;
+  letter-spacing: 2px;
+  color: var(--purple);
+}
+.ppTitle h1 {
+  font-size: clamp(27px, 4vw, 38px);
+  letter-spacing: -1.4px;
+  margin: 5px 0 0;
+}
+.ppTitle span {
+  border-radius: 50px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  padding: 9px 15px;
+  font-size: 13px;
+  color: var(--muted);
+}
+.ppTitle svg {
+  color: #17947e;
+}
+.ppGrid {
+  display: grid;
+  grid-template-columns: minmax(290px, 31%) minmax(0, 1fr);
+  gap: 20px;
+  align-items: start;
+}
+.ppRight {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+}
+.ppCard,
+.pp dialog {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  padding: 21px;
+  box-shadow: 0 5px 20px #27203f06;
+  color: var(--ink);
+  min-width: 0;
+}
+.pp aside,
+.ppRight section,
+.ppActions {
+  display: grid;
+  gap: 15px;
+}
+.pp aside {
+  gap: 16px;
+}
+.pp h2,
+.pp h3,
+.pp p {
+  margin: 0;
+}
+.pp h2 {
+  font-size: 19px;
+  letter-spacing: -0.45px;
+}
+.pp h2 svg {
+  color: var(--purple);
+  width: 21px;
+}
+.pp h3 {
+  font-size: 14px;
+  font-weight: 600;
+  text-align: center;
+}
+.pp button,
+.pp a {
+  font-size: 14px;
+  font-weight: 600;
+  font-family: inherit;
+  gap: 7px;
+  justify-content: center;
+  padding: 10px 13px;
+  color: var(--ink);
+  border-radius: 11px;
+  background: var(--soft);
+  min-height: 38px;
+}
+.pp a {
+  font-weight: 600;
+  text-decoration: none;
+  color: var(--purple);
+  font-size: 13px;
+}
+.pp button:hover:not(:disabled),
+.pp a:hover {
+  box-shadow: inset 0 0 0 1px var(--purple);
+  color: var(--purple);
+}
+.pp button:disabled {
+  opacity: 0.52;
+  cursor: default;
+}
+.pp button.ppPrimary,
+.pp button.ppPrimary:hover:not(:disabled) {
+  background: linear-gradient(110deg, #7851ef, #5430c4);
+  color: white;
+}
+.pp small,
+.pp p,
+.pp li {
+  font-size: 13px;
+  line-height: 1.55;
+  color: var(--muted);
+}
+.pp [role="alert"] {
+  color: #d55244;
+  font-weight: 600;
+}
+.pp label {
+  font-size: 13px;
+  font-weight: 600;
+  gap: 7px;
+}
+.pp aside label:not(.ppTick) {
+  display: grid;
+  min-width: 0;
+}
+.pp select,
+.pp input[type="number"] {
+  min-width: 0;
+  width: 100%;
+  padding: 10px;
+  font: inherit;
+  font-weight: 400;
+  font-size: 14px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  color: var(--ink);
+  background: var(--panel);
+  height: 42px;
+}
+.pp input {
+  accent-color: var(--accent);
+}
+.pp input[type="checkbox"] {
+  margin: 0;
+  width: 17px;
+  height: 17px;
+}
+.ppDrop {
+  border: 1px dashed #a796ed;
+  border-radius: 14px;
+  background: var(--soft);
+  justify-content: center;
+  flex-wrap: wrap;
+  padding: 15px 9px;
+  gap: 6px;
+  text-align: center;
+}
+.ppDrop button {
+  color: var(--purple);
+  background: var(--panel);
+  border: 1px solid var(--line);
+}
+.ppDrop small {
+  font-size: 12px;
+}
+.ppDrop img {
+  width: 58px;
+  height: 68px;
+  border-radius: 7px;
+  object-fit: contain;
+  background: var(--panel);
+}
+.ppDrop.over {
+  outline: 2px solid var(--purple);
+}
+.ppRules {
+  padding: 14px;
+  border-radius: 12px;
+  background: var(--soft);
+  display: grid;
+  gap: 5px;
+}
+.ppRules a {
+  justify-content: start;
+  min-height: auto;
+  padding: 5px 0 0;
+}
+.ppViews {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+}
+.ppViews > div {
+  display: grid;
+  gap: 9px;
+  min-width: 0;
+  text-align: center;
+  align-content: start;
+}
+.ppViews.digital {
+  grid-template-columns: 1fr;
+}
+.ppStage {
+  height: 350px;
+  display: grid;
+  place-items: center;
+  grid-template-columns: minmax(0, 1fr);
+  background:
+    radial-gradient(var(--line) 0.9px, transparent 1px) 0 0/13px 13px,
+    var(--soft);
+  padding: 14px;
+  border-radius: 15px;
+  overflow: hidden;
+}
+.ppFrame,
+.ppSheet,
+.ppBlank {
+  position: relative;
+  box-shadow: 0 4px 14px #21144321;
+  background: white;
+  display: block;
+}
+.ppFrame canvas,
+.ppFrame button {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border-radius: 0;
+}
+.ppFrame canvas {
+  cursor: grab;
+  touch-action: none;
+}
+.ppFrame canvas:active {
+  cursor: grabbing;
+}
+.ppFrame button {
+  flex-direction: column;
+  justify-content: flex-end;
+  background: linear-gradient(white, #f7f5ff);
+  padding: 0;
+  color: #6049c1;
+}
+.ppFrame button svg {
+  height: 70%;
+  width: 65%;
+  color: #d2caef;
+  position: absolute;
+  top: 13%;
+  fill: #e5e0fb;
+}
+.ppFrame button span {
+  position: absolute;
+  bottom: 6%;
+  font-size: 13px;
+}
+.ppMask {
+  position: absolute;
+  top: 48%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  border: 1.5px dashed #8468ef;
+  box-shadow: 0 0 0 1px #ffffff80;
+  border-radius: 50% 50% 48% 48%;
+  pointer-events: none;
+}
+.ppMask:before,
+.ppMask:after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 47%;
+  transform: translate(-50%, -50%);
+  width: 112%;
+  height: 0;
+  border-top: 1px dashed #9076fbac;
+}
+.ppMask:after {
+  width: 0;
+  height: 112%;
+  border-left: 1px dashed #9076fb90;
+}
+.ppStage .ppSheet,
+.ppBlank {
+  height: min(310px, 31vw);
+  width: auto;
+  max-width: 100%;
+}
+.ppBlank > div {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  background: #f5f3fe;
+  border: 0.5px solid #dedaf0;
+}
+.ppBlank svg {
+  width: 43%;
+  height: auto;
+  color: #a79bd5;
+  stroke-width: 1.25;
+}
+.ppAdjust,
+.ppPan {
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+.ppAdjust label,
+.ppPan label {
+  flex: 1;
+  min-width: 0;
+}
+.pp input[type="range"] {
+  appearance: auto;
+  height: 24px;
+  margin: 0;
+  background: transparent;
+  flex: 1;
+  width: 100%;
+  min-width: 0;
+  cursor: pointer;
+}
+.ppChecks p {
+  display: flex;
+  gap: 9px;
+  align-items: start;
+}
+.ppChecks p svg {
+  color: #c48030;
+  flex: none;
+  margin-top: 2px;
+}
+.ppChecks i {
+  display: block;
+  width: 21px;
+  height: 21px;
+  border-radius: 50%;
+  border: 1px solid var(--line);
+}
+.ppChecks span {
+  font-size: 13px;
+}
+.ppSamples {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.ppSamples {
+  background-size: 100% 100%;
+}
+.ppRight .ppChecks.hasPhoto {
+  height: 264px;
+  align-content: start;
+  overflow: auto;
+}
+.ppRight .ppChecks {
+  gap: 9px;
+}
+.ppBtns {
+  flex-wrap: wrap;
+}
+.ppBtns button {
+  flex: auto;
+  min-height: 45px;
+}
+.ppActions,
+.ppInfo {
+  margin-top: 17px;
+}
+.ppInfo summary {
+  cursor: pointer;
+  font-weight: 650;
+}
+.ppInfo li {
+  margin-bottom: 6px;
+}
+.ppInfo a {
+  width: fit-content;
+}
+.ppPager {
+  justify-content: center;
+  font-size: 13px;
+}
+.ppPager button {
+  min-height: 26px;
+  padding: 4px 7px;
+}
+.pp dialog {
+  width: min(96vw, 620px);
+  max-height: 94dvh;
+}
+.pp dialog::backdrop {
+  background: #151329aa;
+}
+.pp dialog canvas,
+.pp dialog img {
+  display: block;
+  max-height: 57vh;
+  max-width: 100%;
+  width: auto;
+  margin: 14px auto;
+}
+.pp dialog p {
+  margin: 12px 0;
+}
+@media (max-width: 950px) {
+  .ppGrid {
+    gap: 12px;
+    grid-template-columns: 255px minmax(0, 1fr);
+  }
+  .ppCard {
+    padding: 15px;
+  }
+  .ppViews {
+    gap: 9px;
+  }
+  .ppStage {
+    height: 295px;
+    padding: 9px;
+  }
+  .ppFrame {
+    --frame: 272px;
+  }
+  .ppStage .ppSheet,
+  .ppBlank {
+    height: 24vw;
+  }
+  .ppPan {
+    display: grid;
+  }
+}
+@media (max-width: 740px) {
+  .pp {
+    padding-top: 19px;
+  }
+  .ppGrid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .ppTitle {
+    gap: 8px;
+    margin-bottom: 15px;
+  }
+  .ppTitle span {
+    padding: 0;
+    border: none;
+    background: none;
+  }
+  .pp select,
+  .pp input[type="number"] {
+    font-size: 16px;
+  }
+  .ppViews {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .ppStage {
+    height: 318px;
+  }
+  .ppFrame {
+    --frame: 285px;
+  }
+  .ppStage .ppSheet,
+  .ppBlank {
+    height: 285px;
+  }
+  .ppBtns {
+    display: grid;
+  }
+  .ppBtns button {
+    padding: 11px;
+  }
+  .pp svg {
+    flex-shrink: 0;
+  }
+  .ppAdjust {
+    gap: 6px;
+  }
+  .ppAdjust button {
+    padding: 8px;
+  }
+  .ppAdjust label {
+    font-size: 12px;
+  }
+}
+
+.ppFrame {
+  width: min(100%, calc(var(--frame, 310px) * var(--ratio)));
+}
+.pp small {
+  white-space: normal;
+  overflow: visible;
+}
+.ppActions strong {
+  font-size: 14px;
+}
+.ppMeasure {
+  background: var(--soft);
+  padding: 14px;
+  border-radius: 12px;
+  margin-bottom: 14px;
+}
+.ppMeasure label {
+  flex-wrap: wrap;
+}
+.ppMeasure input[type="number"] {
+  width: 100px;
+}
+.ppMeasure p {
+  margin-top: 6px;
+}
+.ppViews.cropping {
+  grid-template-columns: minmax(0, 1.75fr) minmax(0, 1fr);
+  align-items: center;
+}
+.ppViews.cropping .ppSource {
+  grid-row: span 2;
+}
+.ppViews.digital.cropping .ppSource {
+  grid-row: span 1;
+}
+.ppViews.cropping .ppSource .ppStage {
+  height: 376px;
+  padding: 22px;
+  overflow: visible;
+}
+.ppCropSource {
+  position: relative;
+  isolation: isolate;
+}
+.ppCropSource canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  position: absolute;
+  inset: 0;
+}
+.ppCropBox {
+  position: absolute;
+  cursor: move;
+  touch-action: none;
+  outline: 2px solid white;
+  box-shadow: 0 0 0 100vmax #11102994;
+  clip-path: inset(-100vmax);
+  background:
+    linear-gradient(
+      90deg,
+      transparent 33%,
+      #ffffff94 33%,
+      transparent 33.6%,
+      transparent 66%,
+      #ffffff94 66%,
+      transparent 66.6%
+    ),
+    linear-gradient(
+      transparent 33%,
+      #ffffff94 33%,
+      transparent 33.6%,
+      transparent 66%,
+      #ffffff94 66%,
+      transparent 66.6%
+    );
+}
+.ppCropSource {
+  clip-path: inset(-17px round 10px);
+}
+.ppCropBox span {
+  position: absolute;
+  width: 34px;
+  height: 34px;
+  display: grid;
+  place-items: center;
+  cursor: nwse-resize;
+  touch-action: none;
+}
+.ppCropBox span::after {
+  content: "";
+  width: 13px;
+  height: 13px;
+  border: 2px solid white;
+  background: #6844de;
+  border-radius: 5px;
+  box-shadow: 0 1px 5px #24194c66;
+}
+.ppCropBox [data-corner^="n"] {
+  top: -17px;
+}
+.ppCropBox [data-corner^="s"] {
+  bottom: -17px;
+}
+.ppCropBox [data-corner$="e"] {
+  right: -17px;
+}
+.ppCropBox [data-corner$="w"] {
+  left: -17px;
+}
+.ppCropBox [data-corner="ne"],
+.ppCropBox [data-corner="sw"] {
+  cursor: nesw-resize;
+}
+.ppViews.cropping:not(.digital) > div:not(.ppSource) .ppStage {
+  height: 148px;
+  padding: 6px;
+  --frame: 136px;
+}
+.ppViews.cropping .ppFrame {
+  --frame: 136px;
+}
+.ppViews.cropping .ppSheet {
+  height: 136px;
+}
+.ppViews.cropping .ppSource small {
+  white-space: normal;
+}
+@media (max-width: 740px) {
+  .ppViews.cropping {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+  }
+  .ppViews.cropping .ppSource,
+  .ppViews.digital.cropping > div {
+    grid-column: 1/-1;
+  }
+  .ppViews.cropping .ppSource .ppStage {
+    height: auto;
+    min-height: 200px;
+  }
+  .ppViews.cropping small {
+    font-size: 11px;
+  }
+  .ppViews.digital.cropping > div:last-child .ppStage {
+    height: 160px;
+  }
+  .ppViews.cropping h3 {
+    font-size: 12px;
+  }
+}
+.ppCompare {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  text-align: center;
+  font-size: 13px;
+  font-weight: 600;
+}
+.ppCompare figure {
+  margin: 0;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  padding: 8px;
+  border-radius: 14px;
+}
+.ppCompare canvas {
+  width: 100%;
+  max-width: 220px;
+  border-radius: 8px;
+  display: block;
+  margin: 0 auto 8px;
+}
+.ppCaution {
+  padding: 12px 15px;
+  line-height: 1.5;
+  border-radius: 12px;
+  color: #794611;
+  background: #fff3d9;
+  font-size: 14px;
+}
+.ppBackground strong {
+  font-size: 14px;
+}

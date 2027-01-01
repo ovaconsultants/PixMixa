@@ -2,6 +2,16 @@
 
 A local React and FastAPI studio for photo editing, AI-assisted retouching and FFmpeg video editing.
 
+## Passport Photo Maker
+
+Open **Passport Photo Maker** at `/passport-photo-maker`. The tool uses the browser's image decoder, including HEIC where available. It keeps the portrait in memory and sends no photo to FastAPI. The crop and print layouts are independent of the project library. The client uses [MediaPipe Face Detector](https://ai.google.dev/edge/mediapipe/solutions/vision/face_detector) with the bundled [BlazeFace short-range model](https://storage.googleapis.com/mediapipe-models/face_detector/blaze_face_short_range/float16/1/blaze_face_short_range.tflite). Review the MediaPipe Tasks NOTICE in the frontend dependency for its metrics disclosure.
+
+Background checks run on the cropped original using the bundled [MediaPipe Selfie Segmenter v1](https://storage.googleapis.com/mediapipe-models/image_segmenter/selfie_segmenter/float16/1/selfie_segmenter.tflite). No additional server configuration is required. Country defaults in `frontend/passportBackground.mjs` can be overridden with a document's `backgroundRule`. RGB and texture thresholds are estimates. A detected mismatch offers an optional AI reference copy. Do not submit digitally replaced backgrounds. Crop and document changes restore the original. Set `TEST_BACKGROUND=1` for the additional browser tests with the square scikit-image astronaut fixture.
+
+Each entry in `frontend/passportSpec.mjs` records a specific document format and its official source. Review the linked rules for your application location. Head sizes and lighting checks are estimates. The US 4 × 6 layout uses a shared center cut. The calibration line should measure 25.4 mm. Check the printed width and height before submission.
+
+Run `node --test frontend/passportSpec.test.mjs` to check pagination and layout. With the frontend running, `node passport.test.cjs path/to/test-portrait.jpg` exercises upload, preview, print and downloads in Edge. This test saves sample exports and screenshots in a temporary directory. Use a non-sensitive fixture.
+
 ## Start on Windows (PowerShell)
 
 Install Python 3.12, Node.js 22.12+ with npm, and FFmpeg with ffprobe, AAC and libx264. For example, on a fresh machine with Windows Package Manager run:

@@ -4,6 +4,7 @@ const assets = fs
   .readdirSync(root)
   .filter((f) => f.startsWith("selfie_segmentation"));
 export default {
+  optimizeDeps: { include: ["@mediapipe/tasks-vision", "pdf-lib", "fflate"] },
   plugins: [
     {
       name: "local-person-model",

@@ -5,6 +5,7 @@ import {
   Clapperboard,
   Image,
   Film,
+  ContactRound,
   Sun,
   Moon,
   ArrowUpRight,
@@ -13,6 +14,7 @@ import "./style.css";
 import "./studio.css";
 const Video = lazy(() => import("./src"));
 const Photo = lazy(() => import("./Photo"));
+const Passport = lazy(() => import("./Passport"));
 const type = location.pathname.split("/")[1].split("-")[0];
 function Dashboard() {
   return (
@@ -23,11 +25,26 @@ function Dashboard() {
         {[
           [Image, "photo", "Crop, retouch and design with layers."],
           [Film, "video", "Cut footage, style scenes and mix audio."],
+          [
+            ContactRound,
+            "passport",
+            "Frame a portrait and prepare photo prints.",
+          ],
         ].map(([Icon, id, copy]) => (
-          <a key={id} href={"/" + id + "-editor"}>
+          <a
+            key={id}
+            href={
+              id === "passport" ? "/passport-photo-maker" : "/" + id + "-editor"
+            }
+          >
             <Icon size={32} />
             <h2>
-              {id === "photo" ? "Photo" : "Video"} editing <ArrowUpRight />
+              {id === "passport"
+                ? "Passport Photo Maker"
+                : id === "photo"
+                  ? "Photo editing"
+                  : "Video editing"}{" "}
+              <ArrowUpRight />
             </h2>
             {copy}
           </a>
@@ -42,7 +59,7 @@ function Studio() {
   const [project, J] = useState(null),
     [error, E] = useState("");
   React.useEffect(() => {
-    if (id)
+    if (id && type !== "passport")
       load(id)
         .then((x) => {
           if (x.type !== type)
@@ -72,6 +89,14 @@ function Studio() {
               {id === "photo" ? "Photo" : "Video"}
             </a>
           ))}
+          <a
+            href="/passport-photo-maker"
+            className="passportLink"
+            aria-current={type === "passport" ? "page" : undefined}
+          >
+            <ContactRound size={19} />
+            Passport Photo Maker
+          </a>
           <button
             title="Switch theme"
             onClick={() => {
@@ -84,7 +109,9 @@ function Studio() {
         </nav>
       </header>
       <Suspense fallback={<main role="status">Opening workspace...</main>}>
-        {error ? (
+        {type === "passport" ? (
+          <Passport />
+        ) : error ? (
           <main role="alert">{error}</main>
         ) : id && !project ? (
           <main>Reading project...</main>

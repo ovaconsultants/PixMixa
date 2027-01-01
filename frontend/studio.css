@@ -80,6 +80,14 @@ nav button {
 .choices a:hover {
   transform: translateY(-3px);
 }
+.choices a[href="/passport-photo-maker"] {
+  background: radial-gradient(circle at 95% 10%,#faad66 0 14%,transparent 14.3% 19%,#ffffff24 19.3% 26%,transparent 26.3%),linear-gradient(125deg,#43205b,#ae4264);
+}
+.passportLink{display:flex;align-items:center;gap:5px}
+@media(max-width:680px){
+  header nav:has(.passportLink){height:auto;flex-wrap:wrap;padding:10px 0;column-gap:15px;row-gap:7px;font-size:14px}
+  .passportLink{order:5;flex-basis:100%;justify-content:center;background:var(--soft);border-radius:9px;padding:8px}
+}
 .choices h2 {
   font-size: 27px;
   margin: 36px 0 8px;
