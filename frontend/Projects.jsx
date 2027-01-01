@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState, useCallback } from "react";
 import { Copy, Pencil, Trash2, Save, Search } from "lucide-react";
+import { friendlyError, toast } from "./toast";
 let connection;
 async function openDatabase() {
   // Reuse existing projects and media in place, without copying large videos.
@@ -74,7 +75,7 @@ export function Project({ initial, type, state, ready = true }) {
     version = useRef(0),
     timer = useRef();
   current.current = { name, state };
-  const save = useCallback(async () => {
+  const save = useCallback(async (notify = false) => {
     clearTimeout(timer.current);
     const n = ++version.current;
     const { name, state } = current.current;
@@ -96,10 +97,16 @@ export function Project({ initial, type, state, ready = true }) {
       }, true);
       if (n === version.current) {
         history.replaceState(null, "", href(item));
-        M("Saved");return true;
+        M("Saved");
+        if (notify) toast.success("Project saved.");
+        return true;
       }
     } catch (e) {
-      M("Save failed. Check browser storage.");return false;
+      M("Unsaved");
+      toast.error(
+        friendlyError(e, "Project could not be saved in this browser."),
+      );
+      return false;
     }
   }, [type]);
   useEffect(() => {
@@ -134,7 +141,7 @@ export function Project({ initial, type, state, ready = true }) {
         value={name}
         onChange={(e) => N(e.target.value)}
       />
-      <button disabled={!ready} onClick={save}>
+      <button disabled={!ready} onClick={() => save(true)}>
         <Save size={16} /> Save
       </button>
       <small role="status">{status}</small>
@@ -144,12 +151,13 @@ export function Project({ initial, type, state, ready = true }) {
 export function Library() {
   const [items, L] = useState([]),
     [query, Q] = useState(""),
-    [type, T] = useState(""),
-    [error, E] = useState("");
+    [type, T] = useState("");
   const refresh = () =>
     transaction((l) => l.getAll())
       .then((list) => L(list.sort((a, b) => b.updated - a.updated)))
-      .catch(() => E("Local storage is unavailable."));
+      .catch(() =>
+        toast.error("Projects could not be loaded from this browser."),
+      );
   useEffect(() => {
     refresh();
     window.addEventListener("pageshow", refresh);
@@ -181,9 +189,18 @@ export function Library() {
           p.put({ ...data, ...next });
         }, true);
       }
+      toast.success(
+        action === "Delete"
+          ? "Project deleted."
+          : action === "Rename"
+            ? "Project renamed."
+            : "Project duplicated.",
+      );
       refresh();
-    } catch {
-      E("Project change failed. Check storage and reload.");
+    } catch (e) {
+      toast.error(
+        friendlyError(e, "Project change failed. Check browser storage."),
+      );
     }
   }
   const list = items.filter(
@@ -212,7 +229,6 @@ export function Library() {
           <option value="video">Videos</option>
         </select>
       </div>
-      {error && <p role="alert">{error}</p>}
       <p>
         {!list.length
           ? items.length

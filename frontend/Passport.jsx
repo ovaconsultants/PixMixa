@@ -11,6 +11,7 @@ import {
   Upload,
   RotateCcw,
   RotateCw,
+  Undo2,
   Trash2,
   ImageDown,
   Printer,
@@ -22,8 +23,9 @@ import {
   ChevronRight,
   X,
   ZoomIn,
-  CheckCircle2,
-  TriangleAlert,
+  Plus,
+  Minus,
+  Settings2,
   Maximize2,
   UserRound,
 } from "lucide-react";
@@ -44,6 +46,7 @@ import {
   encodePhoto,
 } from "./passportOutput";
 import { surface } from "./surface";
+import { friendlyError, toast } from "./toast";
 import "./passport.css";
 
 const fresh = { angle: 0, x: 0, y: 0, zoom: 1 };
@@ -97,14 +100,12 @@ export default function Passport() {
     [pose, updatePose] = useState(fresh),
     [check, setCheck] = useState(null),
     [busy, setBusy] = useState(""),
-    [error, setError] = useState(""),
     [guides, setGuides] = useState(true),
     [align, setAlign] = useState(true),
     [over, setOver] = useState(false);
   const [measured, setMeasured] = useState("");
   const [samples, showSamples] = useState(false);
   const [beforeCrop, setBeforeCrop] = useState(null);
-  const [uploadError, setUploadError] = useState("");
   const [pageIndex, setPageIndex] = useState(0),
     [modal, setModal] = useState(false),
     [instructions, setInstructions] = useState(false);
@@ -114,6 +115,9 @@ export default function Passport() {
     picker = useRef(),
     geometry = useRef(),
     drag = useRef(),
+    pointers = useRef(new Map()),
+    pinch = useRef(null),
+    checkedImage = useRef(""),
     seq = useRef(0),
     dialog = useRef(),
     guide = useRef();
@@ -171,9 +175,37 @@ export default function Passport() {
     setFraming((prev) => ({ face: prev.face, manual: true }));
     updatePose(next);
   }
+  function zoomPose(origin, value, frame, anchor = { x: 0.5, y: 0.5 }) {
+    const zoom = Math.max(1, Math.min(6, value)),
+      target = cropFrame(image.bitmap, { ...origin, zoom }, width / height),
+      left = ((frame.W - frame.w) * (1 - origin.x)) / 2,
+      top = ((frame.H - frame.h) * (1 - origin.y)) / 2,
+      xRoom = frame.W - target.w,
+      yRoom = frame.H - target.h;
+    return {
+      ...origin,
+      zoom,
+      x:
+        xRoom < 1e-6
+          ? 0
+          : Math.max(
+              -1,
+              Math.min(1, 1 - (2 * (left + anchor.x * (frame.w - target.w))) / xRoom),
+            ),
+      y:
+        yRoom < 1e-6
+          ? 0
+          : Math.max(
+              -1,
+              Math.min(1, 1 - (2 * (top + anchor.y * (frame.h - target.h))) / yRoom),
+            ),
+    };
+  }
   useLayoutEffect(() => {
     const id = ++request.current;
     drag.current = null;
+    pointers.current.clear();
+    pinch.current = null;
     if (!image) {
       setFraming({});
       return;
@@ -198,7 +230,14 @@ export default function Passport() {
         setFraming({ face, limited: fit.limited });
         updatePose(fit.pose);
       } catch (err) {
-        if (id === request.current) setFraming({ error: err.message });
+        if (id === request.current) {
+          const message = friendlyError(
+            err,
+            "Automatic framing failed. Adjust the photo manually.",
+          );
+          toast.warning(message);
+          setFraming({ error: message });
+        }
       }
     }, 30);
     return () => {
@@ -206,17 +245,21 @@ export default function Passport() {
       request.current++;
     };
   }, [image, spec, run]);
+  useEffect(() => {
+    if (framing.limited)
+      toast.warning(
+        "Automatic framing is limited. Adjust the photo or choose another portrait.",
+      );
+  }, [framing.limited]);
 
   function remove() {
     setBeforeCrop(null);
-    setUploadError("");
     showSamples(false);
     seq.current++;
     setImage(null);
     setCheck(null);
     setPose(fresh);
     setBusy("");
-    setError("");
     setInstructions(false);
     setPageIndex(0);
   }
@@ -235,9 +278,8 @@ export default function Passport() {
   );
   async function open(file) {
     if (!file || busy) return;
-    setUploadError("");
     const ticket = ++seq.current;
-    setError("");
+    toast.info("Your image is being processed.");
     setBusy("Opening photo…");
     let url, bitmap;
     try {
@@ -290,9 +332,18 @@ export default function Passport() {
       setCheck(null);
       setPageIndex(0);
       setInstructions(false);
+      if (reduction)
+        toast.info("Large photo resized on this device to preserve performance.");
+      toast.success("Image uploaded successfully.");
     } catch (err) {
       if (url) URL.revokeObjectURL(url);
-      if (ticket === seq.current) setUploadError(err.message);
+      if (ticket === seq.current)
+        toast.error(
+          friendlyError(
+            err,
+            "Could not open this photo. Choose a JPG, PNG, or supported HEIC image.",
+          ),
+        );
     } finally {
       if (ticket === seq.current) setBusy("");
     }
@@ -329,15 +380,126 @@ export default function Passport() {
     };
   }, [image, pose, spec, attempt, framing.pending, framing.face]);
   useEffect(() => {
+    if (!image || !check) return;
+    if (check.warn?.length) {
+      for (const warning of check.warn) {
+        if (/multiple faces/i.test(warning))
+          toast.error("Multiple faces detected. Upload a solo portrait.");
+        else toast.warning(warning);
+      }
+    } else if (
+      !check.background?.error &&
+      !check.background?.preview &&
+      checkedImage.current !== image.url
+    ) {
+      checkedImage.current = image.url;
+      toast.success("No obvious framing or lighting issues detected.");
+    }
+  }, [image?.url, check]);
+  useEffect(() => {
     if (modal) dialog.current.showModal();
   }, [modal]);
   function move(e) {
-    if (!drag.current || drag.current.id !== e.pointerId) return;
-    setPose(dragPhoto(drag.current, e));
+    const active = pointers.current;
+    if (disabled || beforeCrop || !active.has(e.pointerId)) return;
+    active.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    const gesture = pinch.current;
+    if (gesture && gesture.ids.includes(e.pointerId)) {
+      const [a, b] = gesture.ids.map((id) => active.get(id)),
+        midpoint = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 },
+        distance = Math.hypot(a.x - b.x, a.y - b.y),
+        zoom = Math.max(
+          1,
+          Math.min(6, gesture.zoom * (distance / gesture.distance)),
+        ),
+        anchor = {
+          x: (gesture.midpoint.x - gesture.rect.left) / gesture.rect.width,
+          y: (gesture.midpoint.y - gesture.rect.top) / gesture.rect.height,
+        },
+        zoomed = zoomPose(gesture.pose, zoom, gesture.frame, anchor),
+        frame = cropFrame(image.bitmap, zoomed, width / height);
+      setPose(
+        pan(
+          zoomed,
+          frame,
+          ((midpoint.x - gesture.midpoint.x) * frame.w) / gesture.rect.width,
+          ((midpoint.y - gesture.midpoint.y) * frame.h) / gesture.rect.height,
+        ),
+      );
+    } else if (drag.current?.id === e.pointerId) {
+      setPose(dragPhoto(drag.current, e));
+    }
   }
+  function startMove(e) {
+    if (disabled || beforeCrop) return;
+    if (pointers.current.size >= 2) return;
+    e.currentTarget.setPointerCapture(e.pointerId);
+    pointers.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (pointers.current.size === 1) {
+      drag.current = {
+        id: e.pointerId,
+        left: e.clientX,
+        top: e.clientY,
+        pose,
+        rect: e.currentTarget.getBoundingClientRect(),
+        frame: cropFrame(image.bitmap, pose, width / height),
+      };
+      pinch.current = null;
+    } else {
+      const [a, b] = pointers.current.values(),
+        rect = e.currentTarget.getBoundingClientRect();
+      drag.current = null;
+      pinch.current = {
+        ids: [...pointers.current.keys()],
+        pose,
+        zoom: pose.zoom,
+        frame: cropFrame(image.bitmap, pose, width / height),
+        rect,
+        midpoint: { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 },
+        distance: Math.max(1, Math.hypot(a.x - b.x, a.y - b.y)),
+      };
+    }
+  }
+  function endMove(e) {
+    pointers.current.delete(e.pointerId);
+    if (pinch.current) {
+      pinch.current = null;
+      drag.current = null;
+      if (pointers.current.size === 1) {
+        const [id, point] = pointers.current.entries().next().value;
+        drag.current = {
+          id,
+          left: point.x,
+          top: point.y,
+          pose,
+          rect: e.currentTarget.getBoundingClientRect(),
+          frame: cropFrame(image.bitmap, pose, width / height),
+        };
+      }
+    } else if (drag.current?.id === e.pointerId) {
+      drag.current = null;
+    }
+  }
+  useEffect(() => {
+    const canvasEl = canvas.current;
+    if (!image || beforeCrop || disabled || !canvasEl) return;
+    function wheel(e) {
+      e.preventDefault();
+      const rect = canvasEl.getBoundingClientRect(),
+        frame = cropFrame(image.bitmap, pose, width / height);
+      setPose(
+        zoomPose(pose, pose.zoom * Math.exp(-e.deltaY * 0.002), frame, {
+          x: Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width)),
+          y: Math.max(0, Math.min(1, (e.clientY - rect.top) / rect.height)),
+        }),
+      );
+    }
+    canvasEl.addEventListener("wheel", wheel, { passive: false });
+    return () => canvasEl.removeEventListener("wheel", wheel);
+  }, [image, beforeCrop, disabled, pose, width, height]);
   async function output(kind) {
     if (disabled) return;
-    setError("");
+    toast.info("Preparing your passport photo export.");
     setBusy("Preparing download…");
     try {
       const photo = surface(width, height);
@@ -375,8 +537,19 @@ export default function Passport() {
           name + "-" + copies + "-copies.pdf",
         );
       if (kind === "print") printPages(photo, pages, guides);
+      toast.success(
+        kind === "photo"
+          ? "Passport photo download is ready."
+          : kind === "store"
+            ? "Print sheet download is ready."
+            : kind === "pdf"
+              ? "Printable PDF download is ready."
+              : "Print window opened.",
+      );
     } catch (err) {
-      setError(err.message || "Export failed. Try a smaller quantity.");
+      toast.error(
+        friendlyError(err, "Export failed. Try a smaller quantity."),
+      );
     } finally {
       setBusy("");
     }
@@ -521,14 +694,6 @@ export default function Passport() {
               </small>
             )}
           </div>
-          {uploadError && <p role="alert">{uploadError}</p>}
-          {!busy && image?.reduction && (
-            <small role="status">
-              Automatically reduced to {image.reduction}. Your original is
-              unchanged.
-            </small>
-          )}
-          {busy.startsWith("Opening") && <p role="status">{busy}</p>}
           <label>
             Select Country
             <select
@@ -694,13 +859,15 @@ export default function Passport() {
                     Crop
                   </button>
                 )}
-                <button
-                  disabled={!image || !!busy}
-                  onClick={() => setPose({ ...fresh })}
-                >
-                  <RotateCcw size={15} />
-                  Reset
-                </button>
+                {beforeCrop && (
+                  <button
+                    disabled={!image || !!busy}
+                    onClick={() => setPose({ ...fresh })}
+                  >
+                    <RotateCcw size={15} />
+                    Reset crop
+                  </button>
+                )}
               </div>
             </div>
             {image && (
@@ -712,12 +879,9 @@ export default function Passport() {
               >
                 {framing.pending
                   ? "Finding eyes, nose, chin and head outline..."
-                  : framing.error ||
-                    (framing.manual
-                      ? "Manual framing. Choose Auto Adjust Photo to reapply."
-                      : framing.limited
-                        ? "Limited framing. Upload another photo with more space around the head and shoulders, or a closer view if the face is too small."
-                        : "Auto adjusted. Check the hair, chin and shoulders before printing.")}
+                  : framing.manual
+                    ? "Manual framing. Choose Auto Adjust Photo to reapply."
+                    : "Check the hair, chin and shoulders before printing."}
                 {framing.face &&
                   !spec.head &&
                   !spec.face &&
@@ -774,24 +938,15 @@ export default function Passport() {
                         height={height}
                         ref={canvas}
                         aria-label="Cropped passport photo"
-                        onPointerDown={(e) => {
-                          if (disabled) return;
-                          e.currentTarget.setPointerCapture(e.pointerId);
-                          drag.current = {
-                            id: e.pointerId,
-                            left: e.clientX,
-                            top: e.clientY,
-                            pose,
-                            rect: e.currentTarget.getBoundingClientRect(),
-                            frame: cropFrame(
-                              image.bitmap,
-                              pose,
-                              width / height,
-                            ),
-                          };
+                        style={{
+                          cursor: beforeCrop ? "default" : "grab",
+                          touchAction: beforeCrop ? "auto" : "none",
                         }}
+                        onPointerDown={startMove}
                         onPointerMove={move}
-                        onLostPointerCapture={() => (drag.current = null)}
+                        onPointerUp={endMove}
+                        onPointerCancel={endMove}
+                        onLostPointerCapture={endMove}
                       />
                     ) : (
                       <button onClick={() => picker.current.click()}>
@@ -832,6 +987,153 @@ export default function Passport() {
                       />
                     )}
                   </div>
+                  {image && !beforeCrop && (
+                    <div
+                      className="ppPhotoToolbar"
+                      role="toolbar"
+                      aria-label="Photo position and zoom"
+                    >
+                      <button
+                        type="button"
+                        title="Zoom in"
+                        aria-label="Zoom in"
+                        disabled={disabled}
+                        onClick={() => {
+                          const frame = cropFrame(
+                            image.bitmap,
+                            pose,
+                            width / height,
+                          );
+                          setPose(zoomPose(pose, pose.zoom * 1.1, frame));
+                        }}
+                      >
+                        <Plus />
+                      </button>
+                      <button
+                        type="button"
+                        title="Zoom out"
+                        aria-label="Zoom out"
+                        disabled={disabled}
+                        onClick={() => {
+                          const frame = cropFrame(
+                            image.bitmap,
+                            pose,
+                            width / height,
+                          );
+                          setPose(zoomPose(pose, pose.zoom / 1.1, frame));
+                        }}
+                      >
+                        <Minus />
+                      </button>
+                      <button
+                        type="button"
+                        title="Reset zoom and position"
+                        aria-label="Reset zoom and position"
+                        disabled={disabled}
+                        onClick={() => setPose({ ...fresh })}
+                      >
+                        <Undo2 />
+                      </button>
+                      <button
+                        type="button"
+                        title="Rotate left"
+                        aria-label="Rotate left"
+                        disabled={disabled}
+                        onClick={() =>
+                          setPose({
+                            ...pose,
+                            angle: (pose.angle + 270) % 360,
+                          })
+                        }
+                      >
+                        <RotateCcw />
+                      </button>
+                      <button
+                        type="button"
+                        title="Rotate right"
+                        aria-label="Rotate right"
+                        disabled={disabled}
+                        onClick={() =>
+                          setPose({
+                            ...pose,
+                            angle: (pose.angle + 90) % 360,
+                          })
+                        }
+                      >
+                        <RotateCw />
+                      </button>
+                      <button
+                        type="button"
+                        title="Fit to screen"
+                        aria-label="Fit to screen"
+                        disabled={disabled}
+                        onClick={() => setPose({ ...pose, zoom: 1, x: 0, y: 0 })}
+                      >
+                        <Maximize2 />
+                      </button>
+                      <output className="ppZoomPercent" aria-live="polite">
+                        {Math.round(pose.zoom * 100)}%
+                      </output>
+                      <details className="ppZoomSettings">
+                        <summary title="Advanced image controls" aria-label="Advanced image controls">
+                          <Settings2 />
+                        </summary>
+                        <div className="ppAdvancedControls">
+                          <label>
+                            <ZoomIn size={16} />
+                            Zoom
+                            <input
+                              disabled={disabled}
+                              type="range"
+                              min="1"
+                              max="6"
+                              step=".01"
+                              value={pose.zoom}
+                              onChange={(e) => {
+                                const frame = cropFrame(
+                                  image.bitmap,
+                                  pose,
+                                  width / height,
+                                );
+                                setPose(
+                                  zoomPose(pose, +e.target.value, frame),
+                                );
+                              }}
+                            />
+                            {Math.round(pose.zoom * 100)}%
+                          </label>
+                          {["x", "y"].map((k) => (
+                            <label key={k}>
+                              {k === "x" ? "Horizontal" : "Vertical"}
+                              <input
+                                type="range"
+                                min="-1"
+                                max="1"
+                                step=".005"
+                                disabled={disabled}
+                                value={pose[k]}
+                                onChange={(e) =>
+                                  setPose(
+                                    pan(
+                                      pose,
+                                      cropFrame(
+                                        image.bitmap,
+                                        pose,
+                                        width / height,
+                                      ),
+                                      k === "x" ? +e.target.value : 0,
+                                      k === "y" ? +e.target.value : 0,
+                                      k,
+                                    ),
+                                  )
+                                }
+                              />
+                            </label>
+                          ))}
+                        </div>
+                      </details>
+                    </div>
+                  )}
                 </div>
                 <small>
                   {selected && "AI reference / "}
@@ -908,83 +1210,6 @@ export default function Passport() {
                 Preview
               </button>
             </div>
-            <div className="ppAdjust">
-              <button
-                aria-label="Rotate left"
-                disabled={disabled}
-                onClick={() =>
-                  setPose({ ...fresh, angle: (pose.angle + 270) % 360 })
-                }
-              >
-                <RotateCcw size={18} />
-              </button>
-              <button
-                aria-label="Rotate right"
-                disabled={disabled}
-                onClick={() =>
-                  setPose({ ...fresh, angle: (pose.angle + 90) % 360 })
-                }
-              >
-                <RotateCw size={18} />
-              </button>
-              <label>
-                <ZoomIn size={17} />
-                Zoom
-                <input
-                  disabled={disabled}
-                  type="range"
-                  min="1"
-                  max="6"
-                  step=".01"
-                  value={pose.zoom}
-                  onChange={(e) => {
-                    const next = { ...pose, zoom: +e.target.value };
-                    setPose(
-                      pan(
-                        next,
-                        cropFrame(image.bitmap, next, width / height),
-                        0,
-                        0,
-                      ),
-                    );
-                  }}
-                />
-                {Math.round(pose.zoom * 100)}%
-              </label>
-            </div>
-            {image && (
-              <div className="ppPan">
-                {["x", "y"].map((k) => (
-                  <label key={k}>
-                    {k === "x" ? "Horizontal" : "Vertical"}
-                    <input
-                      type="range"
-                      min="-1"
-                      max="1"
-                      step=".005"
-                      disabled={disabled}
-                      value={pose[k]}
-                      onChange={(e) =>
-                        setPose(
-                          pan(
-                            pose,
-                            cropFrame(image.bitmap, pose, width / height),
-                            k === "x" ? +e.target.value : 0,
-                            k === "y" ? +e.target.value : 0,
-                            k,
-                          ),
-                        )
-                      }
-                    />
-                  </label>
-                ))}
-              </div>
-            )}
-            <p>
-              Drag the photo to position it. The photo zooms in automatically
-              when needed to keep the frame filled. Face forward with a neutral
-              expression. Guides stay out of your photo.
-            </p>
           </section>
           {check?.eyewear && (
             <PassportEyewear
@@ -1046,20 +1271,6 @@ export default function Passport() {
                     </span>
                   )}
                 </div>
-                {check.warn.map((w) => (
-                  <p key={w}>
-                    <TriangleAlert size={16} />
-                    {w}
-                  </p>
-                ))}
-                {!check.warn.length &&
-                  !check.background?.error &&
-                  !check.background?.preview && (
-                    <p>
-                      <CheckCircle2 size={16} />
-                      No obvious framing or lighting issues detected.
-                    </p>
-                  )}
               </>
             )}
             <small>
@@ -1092,7 +1303,6 @@ export default function Passport() {
           {!digital && button("print", Printer, "Print Photos")}
         </div>
         {busy && !busy.startsWith("Opening") && <p role="status">{busy}</p>}
-        {error && <p role="alert">{error}</p>}
         {!digital && (
           <>
             {valid && (

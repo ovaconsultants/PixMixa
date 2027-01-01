@@ -473,11 +473,45 @@ summary {
 
 .photoStudio .smart small {display:block;line-height:1.5;color:var(--muted)}
 .photoStudio .panel button,.photoStudio footer button {min-height:38px;font-size:13px;padding:8px 11px}
-.photoStudio footer {margin-top:14px}
+.photoStudio .intro {margin:14px 0}
+.photoStudio .intro h1 {font-size:clamp(21px,3vw,28px);letter-spacing:-.7px}
+.photoStudio .intro button {padding:8px 10px}
+.photoStudio footer {margin-top:8px}
 .photoStudio button[aria-pressed=true] {background:#6542ce;color:white}
 .photoStudio .aiStatus {position:fixed;z-index:20;bottom:6vh;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:12px;background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:14px;box-shadow:0 8px 32px #190c4530}
 .aiStatus progress {width:64px}
-.photoStudio .stage canvas {max-width:none}
+.photoStudio .desk {gap:10px;grid-template-columns:84px minmax(0,1fr) 260px}
+.photoStudio .stage {position:relative;padding:8px;min-width:0}
+.photoStudio .stage > div {position:relative;display:grid;place-items:center;height:min(68vh,760px);max-height:760px;overflow:hidden;overscroll-behavior:contain;touch-action:pan-x pan-y}
+.photoStudio .stage canvas {display:block;width:auto;height:auto;max-width:none;max-height:none;touch-action:none;user-select:none;-webkit-user-select:none}
+.photoStudio .photoToolbar {position:absolute;z-index:2;bottom:10px;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:4px;max-width:calc(100% - 16px);padding:5px 7px;background:color-mix(in srgb,var(--panel) 92%,transparent);border:1px solid var(--line);border-radius:15px;box-shadow:0 5px 18px #17142f30;backdrop-filter:blur(12px)}
+.photoStudio .photoToolbar > button,.photoStudio .zoomSettings summary {display:grid;place-items:center;flex:0 0 38px;width:38px;height:40px;min-height:40px;padding:0;border-radius:10px;background:transparent;color:var(--ink)}
+.photoStudio .photoToolbar svg {width:18px;height:18px}
+.photoStudio .photoToolbar > button:hover,.photoStudio .zoomSettings summary:hover {background:var(--soft);color:var(--purple)}
+.photoStudio .zoomPercent {min-width:38px;text-align:center;font-size:12px;font-variant-numeric:tabular-nums;color:var(--ink)}
+.photoStudio .zoomSettings {position:relative;margin:0}
+.photoStudio .zoomSettings summary {list-style:none;cursor:pointer}
+.photoStudio .zoomSettings summary::-webkit-details-marker {display:none}
+.photoStudio .zoomSettings[open] > .slider {position:absolute;right:0;bottom:calc(100% + 10px);display:grid;grid-template-columns:1fr auto;width:min(250px,70vw);margin:0;padding:10px;background:var(--panel);border:1px solid var(--line);border-radius:12px;box-shadow:0 5px 18px #17142f30}
+.photoStudio .zoomSettings .slider input {grid-column:1/-1;width:100%}
+.photoStudio .stage > footer {justify-content:flex-end}
 .photoStudio .panel h2 {font-size:18px;margin:0 0 12px}
 .photoStudio .smart details {margin:16px 0}
 @media(max-width:760px){.photoStudio .railTools {overflow-x:auto;max-width:100%}.photoStudio .railTools button{min-width:72px}}
+@media(max-width:850px){
+  .photoStudio {width:96%}
+  .photoStudio .desk {grid-template-columns:1fr;gap:8px}
+  .photoStudio .stage {padding:6px}
+  .photoStudio .stage > div {height:min(66vh,680px);max-height:680px}
+  .photoStudio .photoToolbar {gap:2px;max-width:calc(100% - 8px);padding:4px}
+  .photoStudio .photoToolbar > button,.photoStudio .zoomSettings summary {flex-basis:34px;width:34px;height:42px;min-height:42px}
+  .photoStudio .photoToolbar svg {width:17px;height:17px}
+}
+@media(max-width:420px){
+  .photoStudio .photoToolbar {left:4px;right:4px;transform:none;justify-content:space-between;overflow-x:auto}
+  .photoStudio .photoToolbar > button,.photoStudio .zoomSettings summary {flex-basis:40px;width:40px;height:44px;min-height:44px}
+  .photoStudio .zoomPercent {min-width:32px;font-size:11px}
+}
+@media(max-width:360px){
+  .photoStudio .photoToolbar > button,.photoStudio .zoomSettings summary {flex-basis:32px;width:32px;height:42px;min-height:42px}
+}

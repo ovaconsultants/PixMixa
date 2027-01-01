@@ -1,5 +1,6 @@
-﻿import React, { useLayoutEffect, useRef } from "react";
+﻿import React, { useEffect, useLayoutEffect, useRef } from "react";
 import { backgrounds } from "./passportBackground.mjs";
+import { friendlyError, toast } from "./toast";
 
 export function Photo({ source, label }) {
   const ref = useRef();
@@ -28,6 +29,23 @@ export default function PassportBackground({
   disabled,
 }) {
   const policy = (spec.backgroundRule ?? backgrounds[country]).policy;
+  const lastNotice = useRef("");
+  useEffect(() => {
+    if (!report) return;
+    const key = report.error
+      ? "error:" + report.error
+      : report.preview
+        ? "warning:" + (report.issues || []).join(" · ")
+        : "success";
+    if (lastNotice.current === key) return;
+    lastNotice.current = key;
+    if (report.error)
+      toast.error(
+        friendlyError(report.error, "Could not check the photo background."),
+      );
+    else if (report.preview && report.issues?.length)
+      toast.warning(report.issues.join(" · "));
+  }, [report]);
   return (
     <section className="ppCard ppBackground" aria-live="polite">
       <div className="ppRow">
@@ -38,18 +56,17 @@ export default function PassportBackground({
         <p role="status">Analyzing the original on your device...</p>
       ) : report.error ? (
         <div>
-          <p>{report.error}</p>
           <button disabled={disabled} onClick={retry}>
             Retry check
           </button>
         </div>
       ) : !report.preview ? (
-        <p>No obvious background issues detected. Original retained.</p>
+        null
       ) : (
         <>
           <p>
-            {report.issues.join(" · ")}. Retake against a plain{" "}
-            {spec.background.toLowerCase()} background in even light.
+            Retake against a plain {spec.background.toLowerCase()} background
+            in even light.
           </p>
           <div className="ppCompare">
             <Photo source={report.original} label="Original crop" />

@@ -27,7 +27,7 @@ export async function request(action, c, signal, mask, x, y, params = {}) {
     const error = new Error(
       typeof detail === "string"
         ? detail
-        : "Check your local photo backend and model files.",
+        : "Could not complete this photo edit. Please try again.",
     );
     error.status = response.status;
     throw error;
@@ -125,7 +125,7 @@ export function useSmart({
       const result = await fn(controller.signal);
       if (!controller.signal.aborted) result?.();
     } catch (err) {
-      if (!controller.signal.aborted) E(err.message);
+      if (!controller.signal.aborted) E(err);
     } finally {
       active.current = null;
       J("");
@@ -498,7 +498,7 @@ export function useSmart({
       const g = canvas.current.getContext("2d");
       g.clearRect(0, 0, g.canvas.width, g.canvas.height);
       g.drawImage(base.current, 0, 0);
-      if (s.smart) outline(g, s.smart).catch((err) => E(err.message));
+      if (s.smart) outline(g, s.smart).catch(E);
     },
     job,
     cancel: () => active.current?.abort(),

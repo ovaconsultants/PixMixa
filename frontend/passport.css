@@ -5,10 +5,8 @@
 }
 .ppTitle,
 .ppRow,
-.ppAdjust,
 .ppBtns,
 .ppPager,
-.ppPan,
 .ppDrop,
 .ppTitle span,
 .ppChecks span,
@@ -226,6 +224,7 @@
   grid-template-columns: 1fr;
 }
 .ppStage {
+  position: relative;
   height: 350px;
   display: grid;
   place-items: center;
@@ -324,16 +323,6 @@
   height: auto;
   color: #a79bd5;
   stroke-width: 1.25;
-}
-.ppAdjust,
-.ppPan {
-  padding-top: 12px;
-  border-top: 1px solid var(--line);
-}
-.ppAdjust label,
-.ppPan label {
-  flex: 1;
-  min-width: 0;
 }
 .pp input[type="range"] {
   appearance: auto;
@@ -450,9 +439,6 @@
   .ppBlank {
     height: 24vw;
   }
-  .ppPan {
-    display: grid;
-  }
 }
 @media (max-width: 740px) {
   .pp {
@@ -496,14 +482,117 @@
   .pp svg {
     flex-shrink: 0;
   }
-  .ppAdjust {
-    gap: 6px;
+}
+
+.ppPhotoToolbar {
+  position: absolute;
+  z-index: 3;
+  bottom: 10px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 4px;
+  max-width: calc(100% - 14px);
+  padding: 5px 7px;
+  background: color-mix(in srgb, var(--panel) 92%, transparent);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  box-shadow: 0 5px 18px #17142f30;
+  backdrop-filter: blur(12px);
+}
+.pp .ppPhotoToolbar > button,
+.ppZoomSettings summary {
+  display: grid;
+  place-items: center;
+  flex: 0 0 38px;
+  width: 38px;
+  height: 40px;
+  min-height: 40px;
+  padding: 0;
+  border-radius: 9px;
+  background: transparent;
+}
+.ppPhotoToolbar > button:hover:not(:disabled),
+.ppZoomSettings summary:hover {
+  background: var(--soft);
+}
+.ppPhotoToolbar svg,
+.ppZoomSettings summary svg {
+  width: 18px;
+  height: 18px;
+}
+.ppZoomPercent {
+  min-width: 38px;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink);
+}
+.ppZoomSettings {
+  position: relative;
+  margin: 0;
+}
+.ppZoomSettings summary {
+  list-style: none;
+  cursor: pointer;
+}
+.ppZoomSettings summary::-webkit-details-marker {
+  display: none;
+}
+.ppAdvancedControls {
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + 10px);
+  display: grid;
+  gap: 10px;
+  width: min(270px, calc(100vw - 40px));
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--panel);
+  box-shadow: 0 5px 18px #17142f30;
+}
+.ppAdvancedControls label {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  gap: 8px;
+  min-width: 0;
+  font-size: 12px;
+}
+.ppAdvancedControls input[type="range"] {
+  grid-column: 1 / -1;
+  width: 100%;
+}
+@media (max-width: 740px) {
+  .ppPhotoToolbar {
+    gap: 2px;
+    padding: 4px;
   }
-  .ppAdjust button {
-    padding: 8px;
+  .pp .ppPhotoToolbar > button,
+  .ppZoomSettings summary {
+    flex-basis: 34px;
+    width: 34px;
+    height: 42px;
+    min-height: 42px;
   }
-  .ppAdjust label {
-    font-size: 12px;
+}
+@media (max-width: 420px) {
+  .ppPhotoToolbar {
+    left: 6px;
+    right: 6px;
+    transform: none;
+    justify-content: space-between;
+    overflow-x: auto;
+  }
+  .pp .ppPhotoToolbar > button,
+  .ppZoomSettings summary {
+    flex-basis: 32px;
+    width: 32px;
+  }
+  .ppZoomPercent {
+    min-width: 32px;
+    font-size: 11px;
   }
 }
 
@@ -739,5 +828,20 @@
   .ppViews.comparing small {
     white-space: normal;
     font-size: 11px;
+  }
+}
+@media (max-width: 740px) {
+  .ppViews.comparing {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .ppViews.comparing:not(.digital) > div:last-child {
+    grid-column: auto;
+  }
+  .ppGrid > .ppRight {
+    order: -1;
+  }
+  .ppViews.comparing > div:nth-child(2) .ppStage {
+    height: 318px;
+    padding: 9px;
   }
 }

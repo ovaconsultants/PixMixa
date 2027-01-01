@@ -11,7 +11,8 @@ import {
 import { syncPlayers, appendMix } from "./music.mjs";
 import { lengthOf, sourceAt, exportRanges } from "./clips.mjs";
 import Timeline from "./Timeline";
-import React, { useRef, useState, useEffect } from "react";
+import React, { useRef, useState, useEffect, useCallback } from "react";
+import { friendlyError, toast } from "./toast";
 
 import {
   Film,
@@ -44,7 +45,7 @@ function useUrl(file) {
   return url;
 }
 
-function Upload({ kind, file, change, error }) {
+function Upload({ kind, file, change, warn }) {
   const video = kind === "video";
   const types = video
     ? [".mp4", ".mov", ".webm"]
@@ -58,13 +59,14 @@ function Upload({ kind, file, change, error }) {
       !f.size ||
       f.size > limit * 1024 ** 2
     )
-      return error(
+      return warn(
         "Choose a nonempty " +
           types.join(" or ") +
           " file up to " +
           limit +
           " MiB.",
       );
+    if (video) toast.success("Video uploaded successfully.");
     change(f);
   }
   return (
@@ -143,6 +145,7 @@ export default function App({ initial }) {
     if (save) {
       setTracks(audible);
       setOriginal(draft.original);
+      toast.success("Audio track added.");
     }
     setReplace(null);
     setDraft(null);
@@ -151,6 +154,7 @@ export default function App({ initial }) {
     if (!file) return;
     stop();
     setLoading(true);
+    toast.info("Your audio is being prepared.");
     E("");
     try {
       const title = file.name;
@@ -163,7 +167,7 @@ export default function App({ initial }) {
         });
         if (!response.ok)
           throw Error(
-            "Cannot prepare AAC audio. Check the file and local FFmpeg installation.",
+            "Could not prepare this AAC file. Try another audio format.",
           );
         file = new File([await response.blob()], title.slice(0, -4) + ".m4a", {
           type: "audio/mp4",
@@ -200,8 +204,9 @@ export default function App({ initial }) {
       }
       change(setTracks, next);
       setReplace(null);
+      toast.success("Audio added to the timeline.");
     } catch (e) {
-      E(e.message);
+      E(e);
     } finally {
       setLoading(false);
     }
@@ -212,8 +217,16 @@ export default function App({ initial }) {
   }
   const [compression, setCompression] = useState(saved?.compression || "off");
   const [result, R] = useState(null),
-    [busy, B] = useState(false),
-    [error, E] = useState("");
+    [busy, B] = useState(false);
+  const E = useCallback(
+    (error) => {
+      if (error)
+        toast.error(
+          friendlyError(error, "The video operation could not be completed."),
+        );
+    },
+    [],
+  );
   const sourceUrl = useUrl(result ? null : video);
   const preview = result?.url || sourceUrl;
   const downloadLink = useRef(null);
@@ -273,7 +286,12 @@ export default function App({ initial }) {
     body.append("speed", speed);
     body.append("reverse", reverse);
     const r = await fetch("/api/sequence", { method: "POST", body });
-    if (!r.ok) throw Error((await r.json()).detail || "Cannot join clips");
+    if (!r.ok) {
+      const detail = (await r.json().catch(() => null))?.detail;
+      throw Error(
+        typeof detail === "string" ? detail : "Could not join the selected clips.",
+      );
+    }
     return new File([await r.blob()], "sequence.mp4", { type: "video/mp4" });
   }
   async function assemble(...args) {
@@ -282,8 +300,9 @@ export default function App({ initial }) {
     try {
       change(V, await sequence(...args));
       W({ ...visual, local: undefined });
+      toast.success("Clips joined successfully.");
     } catch (e) {
-      E(e.message);
+      E(e);
     } finally {
       B(false);
     }
@@ -415,6 +434,7 @@ export default function App({ initial }) {
   async function processVideo() {
     stop();
     B(true);
+    toast.info("Your video is being processed.");
     E("");
     const body = new FormData();
     try {
@@ -438,7 +458,7 @@ export default function App({ initial }) {
         throw Error(
           typeof detail === "string"
             ? detail
-            : "Export failed. Check the files and FastAPI server.",
+            : "Export failed. Check your video and try again.",
         );
       }
       let mp4 = await response.blob();
@@ -448,11 +468,12 @@ export default function App({ initial }) {
       }
       if (!mp4.size) throw Error("The export was empty. Please try again.");
       R({ url: URL.createObjectURL(mp4), size: mp4.size });
+      toast.success("Video export is ready to download.");
     } catch (e) {
       E(
         e instanceof TypeError
-          ? "Cannot reach the editor server. Check that FastAPI is running."
-          : e.message,
+          ? "Cannot reach the editor server. Check that it is available."
+          : e,
       );
     } finally {
       B(false);
@@ -688,7 +709,7 @@ export default function App({ initial }) {
               kind="video"
               file={video}
               change={(v) => change(V, v)}
-              error={E}
+              warn={toast.warning}
             />
             {!result && edit.video && (
               <Visuals
@@ -710,7 +731,7 @@ export default function App({ initial }) {
                 <button onClick={() => setReplace(null)}>Cancel</button>
               </div>
             )}
-            <Upload kind="audio" file={null} change={addMusic} error={E} />
+            <Upload kind="audio" file={null} change={addMusic} warn={toast.warning} />
             {tracks.length > 0 && (
               <ul className="localFiles">
                 {tracks.map((c) => (
@@ -718,7 +739,6 @@ export default function App({ initial }) {
                 ))}
               </ul>
             )}
-            {loading && <p role="status">Reading audio...</p>}
             {tracks.length > 0 && (
               <p className="warning">
                 {tracks.length} music {tracks.length === 1 ? "clip" : "clips"} |
@@ -759,7 +779,6 @@ export default function App({ initial }) {
                 </p>
               )}
             </div>
-            {error && <p role="alert">{error}</p>}
             {result ? (
               <a
                 ref={downloadLink}

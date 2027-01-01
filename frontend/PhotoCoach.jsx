@@ -9,6 +9,7 @@ import {
 import { surface } from "./render";
 import { encode } from "./Smart";
 import { measure, advise, adjust } from "./photoAdvice.mjs";
+import { toast } from "./toast";
 
 function sample(source, size) {
   const k = Math.min(1, size / Math.max(source.width, source.height));
@@ -95,8 +96,12 @@ export function useAnalysis() {
         const scene = await res.json();
         publish(scene, "ready");
       } catch {
-        if (current.current === task)
+          if (current.current === task) {
           set({ ...advise(metrics, null), metrics, thumb, status: "limited" });
+            toast.warning(
+              "AI photo analysis is unavailable; local photo suggestions are still available.",
+            );
+          }
       } finally {
         clearTimeout(limit);
       }
@@ -314,8 +319,11 @@ export function recipe(key, a) {
 
 export function Insight({ a, run, disabled }) {
   const [index, pick] = useState(0);
+  useEffect(() => {
+    if (a?.error) toast.error(a.error);
+  }, [a?.error]);
   if (!a) return <small role="status">Reading the photo…</small>;
-  if (a.error) return <small role="alert">{a.error}</small>;
+  if (a.error) return null;
   const i = index % a.cards.length,
     c = a.cards[i];
   return (

@@ -4,9 +4,10 @@ import { BackgroundStudio } from "./BackgroundStudio";
 import { useSmart, encode, outline } from "./Smart";
 import { Sparkles } from "lucide-react";
 import { Project } from "./Projects";
-import React, { useState, useRef, useEffect } from "react";
+import React, { useState, useRef, useEffect, useCallback } from "react";
 import { surface, render, bitmap, drawPath, drawCaption } from "./render";
 import { Tools, Range } from "./Tools";
+import { friendlyError, toast } from "./toast";
 import {
   Crop,
   Sliders,
@@ -16,6 +17,12 @@ import {
   Image,
   Undo2,
   Redo2,
+  Plus,
+  Minus,
+  RotateCcw,
+  RotateCw,
+  Maximize,
+  Settings2,
 } from "lucide-react";
 const empty = {
   x: 0,
@@ -66,20 +73,34 @@ export default function Photo({ initial }) {
     [s, S] = useState(initial?.state.s || empty),
     [past, P] = useState([]),
     [future, N] = useState([]),
-    [error, E] = useState(""),
     [busy, B] = useState(false),
     [tool, T] = useState("Crop"),
-    [zoom, Z] = useState(100),
     [brush, D] = useState("Rectangle"),
     [size, H] = useState(5),
     [clip, C] = useState(null);
+  const zoom = 10000 / Math.max(s.w, s.h);
   const canvas = useRef(),
     stroke = useRef(),
-    base = useRef();
+    base = useRef(),
+    uploading = useRef(false);
+  const E = useCallback(
+    (error) => {
+      if (error) {
+        const fallback =
+          error?.name === "TypeError"
+            ? "Could not reach the photo editing service. Check the connection."
+            : "The photo operation couldn't be completed.";
+        toast.error(
+          friendlyError(error, fallback),
+        );
+      }
+    },
+    [],
+  );
   const group = useRef({});
   const [before, compare] = useState(false),
     [pan, panMode] = useState(false);
-  const drag = useRef();
+  const cropGesture = useRef(null);
   const [refine, changeRefine] = useState("");
   const correcting = tool === "Background" && !!refine;
   const manual = correcting || tool === "Select";
@@ -189,16 +210,6 @@ export default function Photo({ initial }) {
     H,
   });
   const editing = !before && !pan;
-  function scroll(e) {
-    const el = e.currentTarget.parentElement;
-    if (e.type === "pointerdown") {
-      e.currentTarget.setPointerCapture(e.pointerId);
-      drag.current = [e.clientX + el.scrollLeft, e.clientY + el.scrollTop];
-    } else if (e.type === "pointermove" && drag.current) {
-      el.scrollTo(drag.current[0] - e.clientX, drag.current[1] - e.clientY);
-    } else drag.current = null;
-  }
-
   function set(p) {
     const key = Object.keys(p).join();
     const now = Date.now();
@@ -229,6 +240,129 @@ export default function Photo({ initial }) {
       ...p,
     });
   }
+  function zoomTo(value, anchor = { x: 0.5, y: 0.5 }, origin = s, from = zoom) {
+    const requested = Math.max(15, Math.min(300, value));
+    let factor = from / requested;
+    factor = Math.min(factor, 100 / origin.w, 100 / origin.h);
+    const w = origin.w * factor,
+      h = origin.h * factor,
+      x = Math.max(0, Math.min(100 - w, origin.x + (origin.w - w) * anchor.x)),
+      y = Math.max(0, Math.min(100 - h, origin.y + (origin.h - h) * anchor.y));
+    set({ x, y, w, h, width: null, height: null });
+  }
+  function imageRect(canvasEl) {
+    const rect = canvasEl.getBoundingClientRect(),
+      scale = Math.min(rect.width / canvasEl.width, rect.height / canvasEl.height),
+      width = canvasEl.width * scale,
+      height = canvasEl.height * scale;
+    return {
+      left: rect.left + (rect.width - width) / 2,
+      top: rect.top + (rect.height - height) / 2,
+      width,
+      height,
+    };
+  }
+  function cropPointer(e) {
+    const canvasEl = e.currentTarget;
+    if (e.type === "pointerdown") {
+      if (cropGesture.current?.points.size >= 2) return;
+      canvasEl.setPointerCapture(e.pointerId);
+      const points = cropGesture.current?.points || new Map();
+      points.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      cropGesture.current = {
+        points,
+        last: { x: e.clientX, y: e.clientY },
+        startS: { ...s },
+        startZoom: zoom,
+        startMid: null,
+        startDistance: null,
+      };
+      if (points.size === 2) {
+        const [a, b] = points.values();
+        cropGesture.current.startMid = {
+          x: (a.x + b.x) / 2,
+          y: (a.y + b.y) / 2,
+        };
+        cropGesture.current.startDistance = Math.max(
+          1,
+          Math.hypot(a.x - b.x, a.y - b.y),
+        );
+      }
+      return;
+    }
+    const gesture = cropGesture.current;
+    if (!gesture) return;
+    if (e.type === "pointerup" || e.type === "pointercancel") {
+      gesture.points.delete(e.pointerId);
+      if (!gesture.points.size) {
+        cropGesture.current = null;
+        return;
+      }
+      gesture.last = gesture.points.values().next().value;
+      gesture.startS = { ...s };
+      gesture.startZoom = zoom;
+      gesture.startMid = null;
+      gesture.startDistance = null;
+      return;
+    }
+    gesture.points.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    const rect = imageRect(canvasEl);
+    if (gesture.points.size >= 2) {
+      const [a, b] = gesture.points.values(),
+        midpoint = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 },
+        distance = Math.hypot(a.x - b.x, a.y - b.y),
+        anchor = {
+          x: (gesture.startMid.x - rect.left) / rect.width,
+          y: (gesture.startMid.y - rect.top) / rect.height,
+        },
+        requested = Math.max(
+          15,
+          Math.min(300, gesture.startZoom * (distance / gesture.startDistance)),
+        );
+      const factor = Math.min(
+        gesture.startZoom / requested,
+        100 / gesture.startS.w,
+        100 / gesture.startS.h,
+      );
+      const w = gesture.startS.w * factor,
+        h = gesture.startS.h * factor;
+      set({
+        x: Math.max(
+          0,
+          Math.min(
+            100 - w,
+            gesture.startS.x +
+              (gesture.startS.w - w) * anchor.x -
+              ((midpoint.x - gesture.startMid.x) / rect.width) *
+                gesture.startS.w,
+          ),
+        ),
+        y: Math.max(
+          0,
+          Math.min(
+            100 - h,
+            gesture.startS.y +
+              (gesture.startS.h - h) * anchor.y -
+              ((midpoint.y - gesture.startMid.y) / rect.height) *
+                gesture.startS.h,
+          ),
+        ),
+        w,
+        h,
+        width: null,
+        height: null,
+      });
+    } else {
+      const point = gesture.points.values().next().value,
+        dx = point.x - gesture.last.x,
+        dy = point.y - gesture.last.y;
+      gesture.last = point;
+      set({
+        x: Math.max(0, Math.min(100 - s.w, s.x - (dx / rect.width) * s.w)),
+        y: Math.max(0, Math.min(100 - s.h, s.y - (dy / rect.height) * s.h)),
+      });
+    }
+  }
   useEffect(() => {
     if (!file) return;
     let live = true;
@@ -236,9 +370,20 @@ export default function Photo({ initial }) {
     A(null);
     bitmap(s.source || file)
       .then((x) => {
-        if (live) A(x);
+        if (live) {
+          A(x);
+          if (uploading.current) {
+            uploading.current = false;
+            toast.success("Image uploaded successfully.");
+          }
+        }
       })
-      .catch(() => live && E("Could not decode this image."));
+      .catch(() => {
+        if (live) {
+          uploading.current = false;
+          E("Could not decode this image.");
+        }
+      });
     return () => {
       live = false;
     };
@@ -271,7 +416,7 @@ export default function Photo({ initial }) {
         const g = dest.getContext("2d");
         g.drawImage(c, 0, 0);
       } catch (e) {
-        if (live) E(e.message || "Preview failed. Check WebGL support.");
+        if (live) E(e);
       } finally {
         if (live) B(false);
       }
@@ -299,12 +444,45 @@ export default function Photo({ initial }) {
         .then(() => {
           if (live) g.drawImage(overlay, 0, 0);
         })
-        .catch((err) => E(err.message));
+        .catch(E);
       return () => {
         live = false;
       };
     }
   }, [tool, s.path, s.smart, busy, before, smart.job, assistant.caption]);
+  useEffect(() => {
+    const canvasEl = canvas.current,
+      frame = canvasEl?.parentElement;
+    if (!canvasEl || !frame) return;
+    function fitCanvas() {
+      const scale = Math.min(
+        frame.clientWidth / canvasEl.width,
+        frame.clientHeight / canvasEl.height,
+      );
+      if (!Number.isFinite(scale) || scale <= 0) return;
+      canvasEl.style.width = canvasEl.width * scale + "px";
+      canvasEl.style.height = canvasEl.height * scale + "px";
+    }
+    const observer = new ResizeObserver(fitCanvas);
+    observer.observe(frame);
+    fitCanvas();
+    return () => observer.disconnect();
+  }, [img, busy, before, correcting, review]);
+  useEffect(() => {
+    const canvasEl = canvas.current;
+    if (!canvasEl || tool !== "Crop" || before || pan || assistant.tapping)
+      return;
+    function wheel(e) {
+      e.preventDefault();
+      const rect = imageRect(canvasEl);
+      zoomTo(zoom * Math.exp(-e.deltaY * 0.002), {
+        x: Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width)),
+        y: Math.max(0, Math.min(1, (e.clientY - rect.top) / rect.height)),
+      });
+    }
+    canvasEl.addEventListener("wheel", wheel, { passive: false });
+    return () => canvasEl.removeEventListener("wheel", wheel);
+  }, [tool, before, pan, assistant.tapping, zoom, s]);
   async function save() {
     B(true);
     try {
@@ -325,8 +503,9 @@ export default function Photo({ initial }) {
       a.download = "PixMixa." + s.format.toLowerCase();
       a.click();
       setTimeout(() => URL.revokeObjectURL(a.href), 30000);
+      toast.success("Image export is ready.");
     } catch (e) {
-      E(e.message);
+      E(e);
     } finally {
       B(false);
     }
@@ -397,7 +576,7 @@ export default function Photo({ initial }) {
       C(await encode(c));
       if (cut) set(removal());
     } catch (e) {
-      E(e.message);
+      E(e);
     }
   }
   async function enhance() {
@@ -431,6 +610,7 @@ export default function Photo({ initial }) {
           if (e.target.files[0]) {
             changeRefine("");
             assistant.reset();
+            uploading.current = true;
             F(e.target.files[0]);
             e.target.value = "";
             S(empty);
@@ -469,6 +649,9 @@ export default function Photo({ initial }) {
                 <Redo2 />
               </button>
               <button
+                type="button"
+                title="Reset all edits"
+                aria-label="Reset all edits"
                 onClick={() => {
                   P([...past, s]);
                   N([]);
@@ -476,10 +659,9 @@ export default function Photo({ initial }) {
                   S(empty);
                   compare(false);
                   panMode(false);
-                  Z(100);
                 }}
               >
-                Reset
+                <RotateCcw size={18} />
               </button>
               <button disabled={busy} onClick={save}>
                 Export {s.format}
@@ -495,7 +677,6 @@ export default function Photo({ initial }) {
             ready={!!img && !busy && !assistant.locked}
           />
         )}
-        {error && <p role="alert">{error}</p>}
         {!img ? (
           <div className="blank">
             <Image size={52} />
@@ -534,15 +715,18 @@ export default function Photo({ initial }) {
                 <canvas
                   ref={canvas}
                   style={{
-                    width: zoom + "%",
-                    "--zoom": zoom / 100,
                     touchAction:
-                      pan || manual || assistant.tapping || tool === "AI tools"
+                      (tool === "Crop" && !before) ||
+                      manual ||
+                      assistant.tapping ||
+                      tool === "AI tools"
                         ? "none"
                         : "auto",
                     cursor: pan
                       ? "grab"
-                      : correcting || assistant.tapping || tool === "AI tools"
+                      : tool === "Crop" && !before
+                        ? "grab"
+                        : correcting || assistant.tapping || tool === "AI tools"
                         ? "crosshair"
                         : "auto",
                   }}
@@ -550,12 +734,12 @@ export default function Photo({ initial }) {
                     ? assistant.selectionEvents || {
                         onPointerDown: assistant.tap,
                       }
-                    : pan
+                    : editing && tool === "Crop"
                       ? {
-                          onPointerDown: scroll,
-                          onPointerMove: scroll,
-                          onPointerUp: scroll,
-                          onPointerCancel: scroll,
+                          onPointerDown: cropPointer,
+                          onPointerMove: cropPointer,
+                          onPointerUp: cropPointer,
+                          onPointerCancel: cropPointer,
                         }
                       : editing && tool === "AI tools"
                         ? {
@@ -575,6 +759,96 @@ export default function Photo({ initial }) {
                             }
                           : {})}
                 />
+                <div
+                  className="photoToolbar"
+                  role="toolbar"
+                  aria-label="Image controls"
+                >
+                  <button
+                    type="button"
+                    title="Zoom in"
+                    aria-label="Zoom in"
+                    onClick={() => zoomTo(zoom + 10)}
+                  >
+                    <Plus />
+                  </button>
+                  <button
+                    type="button"
+                    title="Zoom out"
+                    aria-label="Zoom out"
+                    onClick={() => zoomTo(zoom - 10)}
+                  >
+                    <Minus />
+                  </button>
+                  <button
+                    type="button"
+                    title="Reset image position and zoom"
+                    aria-label="Reset image position and zoom"
+                    onClick={() => {
+                      set({
+                        x: 0,
+                        y: 0,
+                        w: 100,
+                        h: 100,
+                        width: null,
+                        height: null,
+                      });
+                    }}
+                  >
+                    <Undo2 />
+                  </button>
+                  <button
+                    type="button"
+                    title="Rotate left"
+                    aria-label="Rotate left"
+                    onClick={() =>
+                      set({
+                        angle: (s.angle + 270) % 360,
+                        width: s.height,
+                        height: s.width,
+                      })
+                    }
+                  >
+                    <RotateCcw />
+                  </button>
+                  <button
+                    type="button"
+                    title="Rotate right"
+                    aria-label="Rotate right"
+                    onClick={() =>
+                      set({
+                        angle: (s.angle + 90) % 360,
+                        width: s.height,
+                        height: s.width,
+                      })
+                    }
+                  >
+                    <RotateCw />
+                  </button>
+                  <button
+                    type="button"
+                    title="Fit to screen"
+                    aria-label="Fit to screen"
+                    onClick={() => zoomTo(100)}
+                  >
+                    <Maximize />
+                  </button>
+                  <output className="zoomPercent" aria-live="polite">
+                    {Math.round(zoom)}%
+                  </output>
+                  <details className="zoomSettings">
+                    <summary title="Zoom settings" aria-label="Zoom settings">
+                      <Settings2 />
+                    </summary>
+                    <Range
+                      label="Zoom"
+                      value={Math.round(zoom)}
+                      min={15}
+                      max={300}
+                      set={(value) => zoomTo(value)}
+                    />
+                  </details>
+                </div>
               </div>
               <footer className="wrap">
                 <button
@@ -584,25 +858,7 @@ export default function Photo({ initial }) {
                 >
                   {before ? "Show edits" : "Before"}
                 </button>
-                <button
-                  disabled={!!assistant.tapping}
-                  aria-pressed={pan}
-                  onClick={() => panMode(!pan)}
-                >
-                  Pan
-                </button>
-                <button
-                  onClick={() => {
-                    Z(100);
-                    panMode(false);
-                  }}
-                >
-                  {chatting || tool === "Background"
-                    ? "Fit photo"
-                    : "Fit width"}
-                </button>
               </footer>
-              <Range label="Zoom" value={zoom} min={15} max={300} set={Z} />
               {busy && <progress aria-label="Rendering" />}
             </div>
             <button
@@ -675,58 +931,50 @@ export default function Photo({ initial }) {
                           </button>
                         ))}
                       </div>
-                      {[
-                        ["Crop width", "w"],
-                        ["Crop height", "h"],
-                        ["Left", "x"],
-                        ["Top", "y"],
-                        ["Straighten", "straight"],
-                      ].map(([label, k]) => (
-                        <Range
-                          key={k}
-                          label={label}
-                          value={s[k]}
-                          min={
-                            k === "straight"
-                              ? -45
-                              : ["w", "h"].includes(k)
-                                ? 1
-                                : 0
-                          }
-                          max={
-                            k === "x"
-                              ? 100 - s.w
-                              : k === "y"
-                                ? 100 - s.h
-                                : k === "straight"
-                                  ? 45
-                                  : 100
-                          }
-                          step={0.1}
-                          set={(v) =>
-                            set({
-                              [k]: v,
-                              ...(k === "w"
-                                ? { x: Math.min(s.x, 100 - v) }
-                                : k === "h"
-                                  ? { y: Math.min(s.y, 100 - v) }
-                                  : {}),
-                            })
-                          }
-                        />
-                      ))}
+                      <details>
+                        <summary>Crop settings</summary>
+                        {[
+                          ["Crop width", "w"],
+                          ["Crop height", "h"],
+                          ["Left", "x"],
+                          ["Top", "y"],
+                          ["Straighten", "straight"],
+                        ].map(([label, k]) => (
+                          <Range
+                            key={k}
+                            label={label}
+                            value={s[k]}
+                            min={
+                              k === "straight"
+                                ? -45
+                                : ["w", "h"].includes(k)
+                                  ? 1
+                                  : 0
+                            }
+                            max={
+                              k === "x"
+                                ? 100 - s.w
+                                : k === "y"
+                                  ? 100 - s.h
+                                  : k === "straight"
+                                    ? 45
+                                    : 100
+                            }
+                            step={0.1}
+                            set={(v) =>
+                              set({
+                                [k]: v,
+                                ...(k === "w"
+                                  ? { x: Math.min(s.x, 100 - v) }
+                                  : k === "h"
+                                    ? { y: Math.min(s.y, 100 - v) }
+                                    : {}),
+                              })
+                            }
+                          />
+                        ))}
+                      </details>
                       <div className="wrap">
-                        <button
-                          onClick={() =>
-                            set({
-                              angle: (s.angle + 90) % 360,
-                              width: s.height,
-                              height: s.width,
-                            })
-                          }
-                        >
-                          Rotate 90
-                        </button>
                         {["X", "Y"].map((k) => (
                           <button
                             key={k}

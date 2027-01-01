@@ -15,6 +15,7 @@ import { CaptionEditor } from "./CaptionEditor";
 import { useVoice } from "./Voice";
 import { translateClause } from "./speechLanguage.mjs";
 import React, { useState, useRef, useEffect } from "react";
+import { friendlyError, toast } from "./toast";
 import { Paperclip, Send, Undo2, Redo2, Sparkles, X } from "lucide-react";
 import { executeEdit, Clarify } from "./executeEdit";
 import { bitmap } from "./render";
@@ -154,6 +155,7 @@ export function useAssistant({
     apply(next.draft);
     preview(null);
     compare(false);
+    toast.success("Photo edit applied.");
     message(next.confirmation + " You can undo this edit.");
   }
   useEffect(() => () => controller.current?.abort(), []);
@@ -411,10 +413,12 @@ export function useAssistant({
         /^(improve my photo|auto[- ]?enhance|improve automatically)$/.test(line)
       )
         key = "autoPreview";
-      if (key && !report && !direct)
+      if (key && !report && !direct) {
+        toast.warning("Please select an image before continuing.");
         return message(
           "I need a readable photo preview before I can recommend settings.",
         );
+      }
       if (key === "autoPreview") {
         message(answer("auto", report));
         key = "natural";
@@ -433,7 +437,9 @@ export function useAssistant({
       try {
         localized = translateClause(reply);
       } catch (err) {
-        message(err.message);
+        toast.warning(
+          friendlyError(err, "Could not understand that response. Try again."),
+        );
         return;
       }
       const { index, kind } = pending;
@@ -520,9 +526,14 @@ export function useAssistant({
           if (removalRequest && !pending) return offerSelection();
           if (!pending && !sceneReply) offerModel(reply);
           if (report) focusTopic("recommend");
+          toast.error(
+            "The photo assistant is unavailable. Try a built-in adjustment.",
+          );
           return message(
-            data.detail ||
+            friendlyError(
+              data.detail,
               "I couldn’t match this request to a built-in edit. Try a specific change like “increase brightness by 10”, or use Qwen on this device to interpret your message.",
+            ),
           );
         }
         if (status >= 400)
@@ -655,10 +666,17 @@ export function useAssistant({
           err instanceof SyntaxError ||
           /Cannot load or reach/.test(err.message);
         if (offline && !operations && report) focusTopic("recommend");
+        const userMessage = friendlyError(
+          err,
+          offline
+            ? "Could not reach the photo editing service. Check the connection and try again."
+            : "Photo editing failed. Please try again.",
+        );
+        if (!(err instanceof Clarify)) toast.error(userMessage);
         message(
           offline && !operations
             ? "I couldn’t reach the editing service. Try a suggested adjustment or check the connection."
-            : err.message || "Processing failed. Please try again.",
+            : userMessage,
         );
       }
     } finally {
@@ -680,11 +698,12 @@ export function useAssistant({
       const im = await bitmap(file);
       if (im.width * im.height > 32000000) throw Error();
     } catch {
-      message("Choose a readable JPG, PNG or WebP up to 50 MB and 32 MP.");
+      toast.warning("Choose a readable JPG, PNG or WebP up to 50 MB and 32 MP.");
       return;
     }
     if (version !== generation.current) return;
     attach(file);
+    toast.success("Image attached.");
     if (pending && ["attachment", "scene"].includes(pending.kind))
       submit("Attached " + file.name, null, file);
   }

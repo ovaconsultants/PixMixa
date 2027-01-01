@@ -2,6 +2,7 @@
 import { Range, stamp } from "./Timeline";
 import { split } from "./music.mjs";
 import { Scissors, Trash2, RefreshCw } from "lucide-react";
+import { toast } from "./toast";
 
 export const newId = () => crypto.randomUUID();
 
@@ -109,7 +110,12 @@ export function Wave({ file, style }) {
         if (active) set((url = URL.createObjectURL(blob)));
       })
       .catch(() => {
-        if (active) set(false);
+        if (active) {
+          set(false);
+          toast.warning(
+            "Audio waveform is unavailable; playback and editing can continue.",
+          );
+        }
       });
     return () => {
       active = false;
@@ -118,11 +124,11 @@ export function Wave({ file, style }) {
   }, [file]);
   return image ? (
     <img src={image} style={style} draggable={false} alt="Audio waveform" />
-  ) : (
+  ) : image === null ? (
     <small>
-      {image === null ? "Loading waveform…" : "Waveform unavailable"}
+      Loading waveform…
     </small>
-  );
+  ) : null;
 }
 
 function Seconds({ label, value, max, onChange }) {

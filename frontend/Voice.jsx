@@ -1,14 +1,14 @@
 import React, { useEffect, useRef, useState } from "react";
 import { Mic, Square } from "lucide-react";
 import { record, transcribe, canRecord } from "./dictation";
+import { friendlyError, toast } from "./toast";
 import "./voice.css";
 
 export function useVoice({ active, busy, blocked, input, write }) {
   const session = useRef(null),
     field = useRef(null);
   const [seconds, tick] = useState(0);
-  const [status, setStatus] = useState(""),
-    [error, warn] = useState("");
+  const [status, setStatus] = useState("");
   const [language, choose] = useState(() => {
     try {
       return (
@@ -25,7 +25,6 @@ export function useVoice({ active, busy, blocked, input, write }) {
     session.current?.abort();
     session.current = null;
     setStatus("");
-    warn("");
   }
   useEffect(() => {
     const hide = () => {
@@ -42,7 +41,6 @@ export function useVoice({ active, busy, blocked, input, write }) {
     const current = new AbortController();
     session.current = current;
     const { signal } = current;
-    warn("");
     setStatus("Starting microphone");
     let interval;
     try {
@@ -64,23 +62,28 @@ export function useVoice({ active, busy, blocked, input, write }) {
       const draft = input + (input && !/\s$/.test(input) ? " " : "") + text;
       write(draft);
       if (draft.length > 600)
-        warn("Shorten the draft to 600 characters before sending.");
+        toast.warning("Shorten the draft to 600 characters before sending.");
+      else toast.success("Speech transcribed.");
       requestAnimationFrame(() => {
         if (!field.current || session.current) return;
         field.current.focus();
         field.current.setSelectionRange(draft.length, draft.length);
       });
     } catch (e) {
-      if (!signal.aborted)
-        warn(
-          e.name === "NotAllowedError"
-            ? "Allow microphone access in site settings."
-            : e.name === "NotFoundError"
-              ? "No microphone found. Connect one and try again."
-              : e.name === "NotReadableError"
-                ? "Microphone unavailable. Check whether another app is using it."
-                : e.message,
-        );
+      if (!signal.aborted) {
+        if (e.name === "NotAllowedError")
+          toast.warning("Allow microphone access in site settings.");
+        else if (e.name === "NotFoundError")
+          toast.warning("No microphone found. Connect one and try again.");
+        else if (e.name === "NotReadableError")
+          toast.warning(
+            "Microphone unavailable. Check whether another app is using it.",
+          );
+        else
+          toast.error(
+            friendlyError(e, "Speech transcription failed. Please try again."),
+          );
+      }
     } finally {
       clearInterval(interval);
       if (session.current === current) {
@@ -143,7 +146,6 @@ export function useVoice({ active, busy, blocked, input, write }) {
             </small>
           </>
         )}
-        {error && <small role="alert">{error}</small>}
       </div>
     ),
   };

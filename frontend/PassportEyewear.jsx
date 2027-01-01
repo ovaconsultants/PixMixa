@@ -3,6 +3,7 @@ import { Glasses } from "lucide-react";
 import { Photo } from "./PassportBackground.jsx";
 import { eyewearRules } from "./passportEyewear.mjs";
 import { detectEyewear, removeEyewear } from "./eyewear";
+import { friendlyError, toast } from "./toast";
 
 export default function PassportEyewear({
   input,
@@ -24,7 +25,10 @@ export default function PassportEyewear({
         if (live) set({ result });
       })
       .catch(() => {
-        if (live) set({ failure: true });
+        if (live) {
+          set({ failure: true });
+          toast.warning("Could not check for glasses. Check manually.");
+        }
       });
     return () => {
       live = false;
@@ -32,6 +36,12 @@ export default function PassportEyewear({
       controller.current = null;
     };
   }, [input, attempt]);
+  useEffect(() => {
+    if (state.error)
+      toast.error(
+        friendlyError(state.error, "Could not remove glasses. Try again."),
+      );
+  }, [state.error]);
   async function preview() {
     const task = new AbortController();
     controller.current = task;
@@ -70,7 +80,6 @@ export default function PassportEyewear({
         <p role="status">Checking for glasses on this device...</p>
       ) : state.failure ? (
         <>
-          <p>Could not check for glasses. Check manually.</p>
           <button onClick={() => retry(attempt + 1)}>
             Retry eyewear check
           </button>
@@ -119,7 +128,6 @@ export default function PassportEyewear({
                       </small>
                     )
                   )}
-                  {state.error && <p role="alert">{state.error}</p>}
                   <div className="ppBtns">
                     {!working && !edited && (
                       <button disabled={disabled} onClick={preview}>

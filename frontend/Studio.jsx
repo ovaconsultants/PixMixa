@@ -12,6 +12,8 @@ import {
 } from "lucide-react";
 import "./style.css";
 import "./studio.css";
+import { ToastProvider } from "./ToastProvider.jsx";
+import { friendlyError, toast } from "./toast";
 const Video = lazy(() => import("./src"));
 const Photo = lazy(() => import("./Photo"));
 const Passport = lazy(() => import("./Passport"));
@@ -57,7 +59,7 @@ function Dashboard() {
 function Studio() {
   const id = new URLSearchParams(location.search).get("id");
   const [project, J] = useState(null),
-    [error, E] = useState("");
+    [projectLoaded, setProjectLoaded] = useState(!id || type === "passport");
   React.useEffect(() => {
     if (id && type !== "passport")
       load(id)
@@ -66,7 +68,12 @@ function Studio() {
             throw Error("Open this project from the dashboard.");
           J(x);
         })
-        .catch((e) => E(e.message));
+        .catch((e) =>
+          toast.error(
+            friendlyError(e, "Could not open this saved project."),
+          ),
+        )
+        .finally(() => setProjectLoaded(true));
   }, []);
   const [dark, set] = useState(localStorage.theme === "dark");
   document.documentElement.dataset.theme = dark ? "dark" : "light";
@@ -111,9 +118,7 @@ function Studio() {
       <Suspense fallback={<main role="status">Opening workspace...</main>}>
         {type === "passport" ? (
           <Passport />
-        ) : error ? (
-          <main role="alert">{error}</main>
-        ) : id && !project ? (
+        ) : !projectLoaded ? (
           <main>Reading project...</main>
         ) : type === "video" ? (
           <Video initial={project} />
@@ -126,4 +131,8 @@ function Studio() {
     </>
   );
 }
-createRoot(document.getElementById("root")).render(<Studio />);
+createRoot(document.getElementById("root")).render(
+  <ToastProvider>
+    <Studio />
+  </ToastProvider>,
+);

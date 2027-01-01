@@ -1,6 +1,7 @@
 ﻿import React, { useEffect, useRef, useState } from "react";
 import { bitmap, surface } from "./render";
 import { request, encode } from "./Smart";
+import { friendlyError, toast } from "./toast";
 
 function paintRegions(regions, source, highlight) {
   const mask = surface(source.width, source.height),
@@ -26,8 +27,7 @@ function paintRegions(regions, source, highlight) {
 
 export function useRemovalSelection(base, canvas, enabled, busy, onPreview) {
   const [regions, setRegions] = useState([]),
-    [working, setWorking] = useState(""),
-    [error, setError] = useState("");
+    [working, setWorking] = useState("");
   const task = useRef(null),
     anchor = useRef(null);
   function clear() {
@@ -35,7 +35,6 @@ export function useRemovalSelection(base, canvas, enabled, busy, onPreview) {
     task.current = null;
     anchor.current = null;
     setWorking("");
-    setError("");
     setRegions([]);
   }
   function draw(items) {
@@ -63,12 +62,16 @@ export function useRemovalSelection(base, canvas, enabled, busy, onPreview) {
     const job = new AbortController();
     task.current = job;
     setWorking(label);
-    setError("");
     try {
       await action(job.signal);
     } catch (e) {
       if (!job.signal.aborted)
-        setError(e.message + " Try dragging a box around the area.");
+        toast.error(
+          friendlyError(
+            e,
+            "Could not prepare the selection. Try dragging a box around the area.",
+          ),
+        );
     } finally {
       if (task.current === job) {
         task.current = null;
@@ -86,7 +89,6 @@ export function useRemovalSelection(base, canvas, enabled, busy, onPreview) {
       if (e.button !== 0) return;
       e.currentTarget.setPointerCapture(e.pointerId);
       anchor.current = { x, y };
-      setError("");
       return;
     }
     const start = anchor.current;
@@ -146,7 +148,6 @@ export function useRemovalSelection(base, canvas, enabled, busy, onPreview) {
               ? regions.length + " selected"
               : "Select on the photo")}
         </span>
-        {error && <small role="alert">{error}</small>}
         <div className="wrap">
           <button
             disabled={disabled}
