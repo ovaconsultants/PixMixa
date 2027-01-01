@@ -2,10 +2,21 @@
 
 Deploy the React/Vite frontend and FastAPI API together. Existing projects stay in the original browser databases. PixMixa opens a separate IndexedDB database per authenticated UUID. There is no safe automatic way to determine ownership of pre-account projects on a shared computer. Local storage is accessible to someone with access to that browser profile. Use separate OS/browser profiles on shared devices.
 
+## SQL execution order
+
+For a new Supabase project, run these files once in order in the SQL Editor as the database owner. Wait for each script to succeed before starting the next one.
+
+1. [1_accounts.sql](migrations/1_accounts.sql) creates the schema, account tables, roles, triggers and avatar bucket.
+2. [2_reports.sql](migrations/2_reports.sql) adds reporting views, indexes, access policies and retention settings.
+3. [3_cleanup.sql](migrations/3_cleanup.sql) schedules cleanup if Supabase Cron is enabled.
+4. [4_pixmixa_table_names.sql](migrations/4_pixmixa_table_names.sql) upgrades the old schema and table names. It safely skips the rename on fresh installations.
+
+If you already ran timestamped scripts, see [Upgrading an existing installation](#upgrading-an-existing-installation) first.
+
 ## Installation
 
 1. Use a staging Supabase project first. Back up the database and check for existing objects called pixmixa, pix_api and pixmixa-avatars. Check existing Storage policies for broad grants on all buckets. These migrations deliberately fail on a name collision. Never expose the pixmixa schema through the Data API.
-2. Enable Supabase Cron before migration or schedule the cleanup call separately. From the repository root run `supabase link --project-ref PROJECT_REF`, review `supabase db push --dry-run`, then `supabase db push`. Alternatively apply each migration file once, in filename order, in a transaction as the project database owner. Use one migration workflow consistently. The Auth trigger backfills existing users and creates only USER assignments. Test registration after installing it. A failed Auth trigger can block registration.
+2. Enable Supabase Cron before migration or schedule the cleanup call separately. For a new project using the CLI instead of the SQL Editor, from the repository root run `supabase link --project-ref PROJECT_REF`, review `supabase db push --dry-run`, then `supabase db push`. Use one migration workflow consistently. The Auth trigger backfills existing users and creates only USER assignments. Test registration after installing it. A failed Auth trigger can block registration.
 3. In a secure database administration session create a dedicated database login. Set a unique generated password using your database client’s password command, for example psql’s `\password pix_server`. Never commit credentials.
 
 ```sql
@@ -37,7 +48,7 @@ and r.role_code='SUPER_ADMIN' on conflict do nothing;
 
 ## Upgrading an existing installation
 
-For databases with the three original migrations already applied, apply only the new 20270101000400 migration and deploy the updated API together. It renames the existing pix schema and its 15 tables in place. Check any external SQL clients or schedulers for old references. For a partially migrated installation, finish the original migration series before upgrading.
+The numbered scripts correspond to the former versions `20270101000100` through `20270101000400` in order. If all four ran already, no SQL is needed. If the three original migrations ran, apply only [4_pixmixa_table_names.sql](migrations/4_pixmixa_table_names.sql) in the SQL Editor and deploy the updated API together. If the CLI recorded timestamped versions, reconcile that migration history before using the CLI to push again. Renaming files changes the version identifiers. It renames the existing pix schema and its 15 tables in place. Check any external SQL clients or schedulers for old references. For a partially migrated installation, finish the original migration series before upgrading.
 
 ## Data model
 
