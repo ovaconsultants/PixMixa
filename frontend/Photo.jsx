@@ -322,7 +322,7 @@ export default function Photo({ initial }) {
         s.quality / 100,
       );
       a.href = URL.createObjectURL(blob);
-      a.download = "framista." + s.format.toLowerCase();
+      a.download = "PixMixa." + s.format.toLowerCase();
       a.click();
       setTimeout(() => URL.revokeObjectURL(a.href), 30000);
     } catch (e) {
@@ -610,7 +610,7 @@ export default function Photo({ initial }) {
               type="button"
               className="chatLauncher"
               aria-label="Assistant"
-              title={chatOpen ? "Minimize assistant" : "Framista AI Assistant"}
+              title={chatOpen ? "Minimize assistant" : "PixMixa AI Assistant"}
               aria-expanded={chatOpen}
               aria-controls={chatting ? "photoChat" : undefined}
               onClick={toggleChat}
@@ -622,7 +622,7 @@ export default function Photo({ initial }) {
               className={chatting ? "panel floatingChat" : "panel"}
               id={chatting ? "photoChat" : undefined}
               hidden={chatting && !chatOpen}
-              aria-label={chatting ? "Framista AI Assistant" : undefined}
+              aria-label={chatting ? "PixMixa AI Assistant" : undefined}
               inert={!chatting && before && !review}
             >
               {!chatting && before && !review && (
@@ -747,7 +747,7 @@ export default function Photo({ initial }) {
                         AI enhance
                       </button>
                       <small>
-                        AI uses the Framista server and merges visible layers.
+                        AI uses the PixMixa server and merges visible layers.
                         Undo restores them.
                       </small>
                       <button onClick={() => smart.apply("AI upscale 2×")}>

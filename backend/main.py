@@ -30,13 +30,13 @@ async def lifespan(app):
     yield
 
 
-app = FastAPI(title="Framista", lifespan=lifespan)
+app = FastAPI(title="PixMixa", lifespan=lifespan)
 
 
 @app.get("/")
 @app.get("/api/health")
 async def root():
-    return {"service": "Framista API", "status": "online", "docs": app.docs_url}
+    return {"service": "PixMixa API", "status": "online", "docs": app.docs_url}
 
 
 @app.get("/api/health/dependencies")
@@ -105,7 +105,7 @@ class MusicClip(BaseModel):
 @app.post("/api/audio-preview", response_class=FileResponse)
 def audio_preview(audio: UploadFile):
     # ADTS has no seek index. Wrap the original AAC packets in a seekable M4A.
-    folder = Path(tempfile.mkdtemp(prefix="framista-preview-"))
+    folder = Path(tempfile.mkdtemp(prefix="pixmixa-preview-"))
     try:
         path = save(audio, folder, "audio", (".aac",), 1024)
         output = folder / "preview.m4a"
@@ -124,7 +124,7 @@ def audio_preview(audio: UploadFile):
 
 @app.post("/api/waveform")
 def waveform(audio: UploadFile):
-    with tempfile.TemporaryDirectory(prefix="framista-wave-") as folder:
+    with tempfile.TemporaryDirectory(prefix="pixmixa-wave-") as folder:
         try:
             path = save(audio, Path(folder), "audio", AUDIO_TYPES, 1024)
             _, duration = probe(path, "audio")
@@ -147,7 +147,7 @@ def replace(video: UploadFile, audio: UploadFile | None = None,
             music: list[UploadFile] | None = None, mix: str = Form("[]", max_length=16384),
             original: float = Form(1, ge=0, le=1),
             compression: Literal["off", "balanced", "small"] = Form("off")):
-    folder = Path(tempfile.mkdtemp(prefix="framista-"))
+    folder = Path(tempfile.mkdtemp(prefix="pixmixa-"))
     try:
         try:
             clips = TypeAdapter(list[MusicClip]).validate_json(mix)
@@ -161,7 +161,7 @@ def replace(video: UploadFile, audio: UploadFile | None = None,
                    for i, file in enumerate(music)]
         source = save(video, folder, "video", (".mp4", ".mov", ".webm"), 5120)
         track = save(audio, folder, "audio", AUDIO_TYPES, 1024) if audio else None
-        output = folder / "framista.mp4"
+        output = folder / "PixMixa.mp4"
         mode = replace_audio(source, track, volume, output, start, end, cuts, audio_start, audio_end,
                              compression=compression, music=sources, clips=clips, original=original)
         return Export(output, media_type="video/mp4", filename=output.name,
@@ -185,7 +185,7 @@ def replace(video: UploadFile, audio: UploadFile | None = None,
 def sequence(video: UploadFile, ranges: str = Form(max_length=4096),
              extra: UploadFile | None = None, speed: float = Form(1, ge=.5, le=2),
              reverse: bool = Form(False)):
-    folder = Path(tempfile.mkdtemp(prefix="framista-"))
+    folder = Path(tempfile.mkdtemp(prefix="pixmixa-"))
     try:
         try:
             parts = TypeAdapter(list[tuple[float, float]]).validate_json(ranges)

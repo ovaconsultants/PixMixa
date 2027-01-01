@@ -167,7 +167,7 @@ export function printPages(photo, pages, guides) {
   if (!win) throw Error("Allow a print window or download the PDF instead.");
   const { W, H } = pages[0];
   const doc = win.document;
-  doc.title = "Framista passport photos";
+  doc.title = "PixMixa passport photos";
   const css = doc.createElement("style");
   css.textContent = `@page {size:${W}mm ${H}mm;margin:0}body{margin:0;background:#eee;font:16px system-ui}header{position:sticky;top:0;background:white;padding:16px}button{padding:10px 18px;margin-right:12px}canvas{display:block;width:${W}mm;height:auto;max-width:100%;margin:12px auto} @media print{header{display:none}canvas{height:${H}mm;margin:0;max-width:none;break-inside:avoid;break-after:page}canvas:last-child{break-after:auto}}`;
   doc.head.append(css);

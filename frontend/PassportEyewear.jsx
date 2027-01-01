@@ -114,7 +114,7 @@ export default function PassportEyewear({
                     !edited && (
                       <small>
                         Remove Glasses with AI sends a square face crop and
-                        glasses mask to your Framista server. Detection stays on
+                        glasses mask to your PixMixa server. Detection stays on
                         this device.
                       </small>
                     )

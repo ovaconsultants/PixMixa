@@ -343,7 +343,7 @@ export default function Passport() {
       const photo = surface(width, height);
       photo.getContext("2d").drawImage(canvas.current, 0, 0);
       const name =
-        (selected ? "Framista-AI-reference-" : "Framista-") +
+        (selected ? "PixMixa-AI-reference-" : "PixMixa-") +
         country +
         "-" +
         width +

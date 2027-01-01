@@ -1,5 +1,5 @@
 {
-  "name": "framista",
+  "name": "pixmixa",
   "private": true,
   "scripts": {
     "start": "concurrently --kill-others --names api,web \"npm run backend\" \"npm --prefix frontend run dev\"",

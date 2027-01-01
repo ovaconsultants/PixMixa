@@ -94,7 +94,7 @@ export async function removeEyewear({ photo, region, rgba, dark }, signal) {
   });
   if (!response.ok)
     throw Error(
-      "The Framista inpainting service is unavailable or busy. Retry or upload a photo without glasses.",
+      "The PixMixa inpainting service is unavailable or busy. Retry or upload a photo without glasses.",
     );
   const result = await createImageBitmap(await response.blob());
   try {

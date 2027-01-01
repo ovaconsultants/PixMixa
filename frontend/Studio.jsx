@@ -78,7 +78,7 @@ function Studio() {
             <span className="logo">
               <Clapperboard />
             </span>
-            Framista
+            PixMixa
           </a>
           {["photo", "video"].map((id) => (
             <a

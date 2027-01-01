@@ -98,7 +98,7 @@ export async function transcribe(audio, language, signal) {
       throw Error(
         typeof data?.detail === "string"
           ? data.detail
-          : "Framista transcription is unavailable. Check the server.",
+          : "PixMixa transcription is unavailable. Check the server.",
       );
     if (!data.text?.trim())
       throw Error(

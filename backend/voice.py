@@ -98,7 +98,7 @@ def transcribe(data, language, fmt=None):
     except (ImportError, FileNotFoundError, OSError, RuntimeError):
         raise HTTPException(
             503,
-            "Install voice-requirements.txt and run download_voice.py on the Framista server.",
+            "Install voice-requirements.txt and run download_voice.py on the PixMixa server.",
         )
     finally:
         slot.release()

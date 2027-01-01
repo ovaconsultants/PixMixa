@@ -1,19 +1,25 @@
 import React, { useEffect, useRef, useState, useCallback } from "react";
 import { Copy, Pencil, Trash2, Save, Search } from "lucide-react";
 let connection;
-function database() {
-  return (connection ??= new Promise((ok, no) => {
-    const req = indexedDB.open("framista-studio", 1);
+async function openDatabase() {
+  // Reuse existing projects and media in place, without copying large videos.
+  const legacy = "framista-studio";
+  const databases = await indexedDB.databases?.().catch(() => null);
+  const name = !databases || databases.some((db) => db.name === legacy)
+    ? legacy
+    : "pixmixa-studio";
+  return new Promise((ok, no) => {
+    const req = indexedDB.open(name, 1);
     req.onupgradeneeded = () => {
       for (const k of ["library", "projects"])
         req.result.createObjectStore(k, { keyPath: "id" });
     };
     req.onsuccess = () => ok(req.result);
     req.onerror = () => no(req.error);
-  }));
+  });
 }
 async function transaction(action, write = false) {
-  const db = await database();
+  const db = await (connection ??= openDatabase());
   return new Promise((ok, no) => {
     const tx = db.transaction(
       ["library", "projects"],

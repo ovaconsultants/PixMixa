@@ -766,7 +766,7 @@ export default function App({ initial }) {
                 className="primary"
                 href={preview}
                 download={
-                  visual.format === "WebM" ? "framista.webm" : "framista.mp4"
+                  visual.format === "WebM" ? "PixMixa.webm" : "PixMixa.mp4"
                 }
               >
                 <Download size={18} />

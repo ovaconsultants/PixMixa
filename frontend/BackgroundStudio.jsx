@@ -354,7 +354,7 @@ export function BackgroundStudio({
         )}
         <small>
           Person uses MediaPipe in this browser. Automatic detection and tap
-          selection use your Framista server.
+          selection use your PixMixa server.
         </small>
       </details>
     </div>

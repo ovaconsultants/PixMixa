@@ -12,10 +12,10 @@ export function useVoice({ active, busy, blocked, input, write }) {
   const [language, choose] = useState(() => {
     try {
       return (
-        JSON.parse(localStorage.getItem("framista.voice.v1"))?.language?.slice(
-          0,
-          2,
-        ) || "en"
+        JSON.parse(
+          localStorage.getItem("pixmixa.voice.v1") ??
+            localStorage.getItem("framista.voice.v1"),
+        )?.language?.slice(0, 2) || "en"
       );
     } catch {
       return "en";
@@ -98,7 +98,7 @@ export function useVoice({ active, busy, blocked, input, write }) {
         className="draftMic"
         type="button"
         aria-label={status === "Recording" ? "Stop" : "Dictate instruction"}
-        title={status ? "Finish dictation" : "Dictate with Framista Whisper"}
+        title={status ? "Finish dictation" : "Dictate with PixMixa Whisper"}
         aria-pressed={!!status}
         disabled={
           !canRecord || busy || blocked || (!!status && status !== "Recording")
@@ -138,7 +138,7 @@ export function useVoice({ active, busy, blocked, input, write }) {
             </select>
             <small>
               {canRecord
-                ? "Whisper transcribes speech on your Framista server."
+                ? "Whisper transcribes speech on your PixMixa server."
                 : "Use HTTPS or localhost and a browser with microphone recording support."}
             </small>
           </>

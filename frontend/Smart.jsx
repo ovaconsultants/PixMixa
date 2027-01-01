@@ -484,7 +484,7 @@ export function useSmart({
         </button>
       )}
       <small>
-        AI runs on your Framista server. Removal, healing, retouching and
+        AI runs on your PixMixa server. Removal, healing, retouching and
         upscaling merge visible layers. Undo restores them.
       </small>
     </div>

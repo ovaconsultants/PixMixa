@@ -9,8 +9,11 @@ const bytes = 428730208;
 let engine;
 
 async function weights(signal, progress, allowDownload) {
-  const cache = await window.caches?.open("framista-qwen-v1").catch(() => null);
-  const saved = await cache?.match(url);
+  const cache = await window.caches?.open("pixmixa-qwen-v1").catch(() => null);
+  // Reuse an existing model download without duplicating its 429 MB of data.
+  const saved =
+    (await cache?.match(url)) ??
+    (await window.caches?.match(url, { cacheName: "framista-qwen-v1" }).catch(() => null));
   if (!saved && !allowDownload) throw Error("Model download required");
   const response =
     saved ||

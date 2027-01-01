@@ -1,4 +1,4 @@
-﻿// Integration checks against a running Framista API and real local weights.
+﻿// Integration checks against a running PixMixa API and real local weights.
 const assert = require("node:assert/strict");
 const base = process.env.STUDIO_URL || "http://127.0.0.1:5173";
 const post = (data) =>

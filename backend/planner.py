@@ -285,7 +285,7 @@ async def plan(data: Instruction, request: Request):
     except (ImportError, OSError, RuntimeError, LookupError):
         raise HTTPException(
             503,
-            "Cannot load or reach the language model. Check the Framista server configuration.",
+            "Cannot load or reach the language model. Check the PixMixa server configuration.",
         )
     finally:
         cancelled.set()

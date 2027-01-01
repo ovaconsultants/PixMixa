@@ -1,10 +1,10 @@
-# Framista
+# PixMixa
 
 A local React and FastAPI studio for photo editing, AI-assisted retouching and FFmpeg video editing.
 
 ## Passport Photo Maker
 
-Open **Passport Photo Maker** at `/passport-photo-maker`. The tool uses the browser's image decoder, including HEIC where available. Automatic checks run locally. Only choosing **Remove Glasses with AI** sends a face crop and mask to the configured Framista FastAPI server. The crop and print layouts are independent of the project library. The client uses [MediaPipe Face Detector](https://ai.google.dev/edge/mediapipe/solutions/vision/face_detector) with the bundled [BlazeFace short-range model](https://storage.googleapis.com/mediapipe-models/face_detector/blaze_face_short_range/float16/1/blaze_face_short_range.tflite). Review the MediaPipe Tasks NOTICE in the frontend dependency for its metrics disclosure.
+Open **Passport Photo Maker** at `/passport-photo-maker`. The tool uses the browser's image decoder, including HEIC where available. Automatic checks run locally. Only choosing **Remove Glasses with AI** sends a face crop and mask to the configured PixMixa FastAPI server. The crop and print layouts are independent of the project library. The client uses [MediaPipe Face Detector](https://ai.google.dev/edge/mediapipe/solutions/vision/face_detector) with the bundled [BlazeFace short-range model](https://storage.googleapis.com/mediapipe-models/face_detector/blaze_face_short_range/float16/1/blaze_face_short_range.tflite). Review the MediaPipe Tasks NOTICE in the frontend dependency for its metrics disclosure.
 
 Automatic framing uses a local [MediaPipe Face Landmarker](https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task) and person segmentation to estimate the visible head boundary. The [US composition template](https://travel.state.gov/content/travel/en/us-visas/visa-information-resources/photos/photo-composition-template.html) supplies the paper eye line. The Helsinki print preset uses a framing estimate where the mission gives no head range. Reset returns to the centered full-size crop. Auto Adjust Photo recomputes from the source. Always check shoulders and hair and use an appropriate original.
 
@@ -75,9 +75,9 @@ Use Choose subjects → Start over to tap specific people or objects. Use Restor
 
 Adjust Background crops and fits the backdrop proportionally. At 100% zoom or higher, rotation and panning enlarge the backdrop as needed to cover the frame. Lower zoom levels can expose transparent margins. Adjust Subject transforms the cutout independently. Blend edges and light offers feathering, optional brightness and temperature matching based on the masked image colors, and a soft shadow below the subject bounds. Shadow position is estimated. Use PNG for transparency.
 
-### Framista AI Assistant
+### PixMixa AI Assistant
 
-After upload or a committed edit, the browser measures visible pixels for brightness, contrast, color, edge detail and framing. Even with chat closed it sends a PNG preview (long edge up to 540 pixels) to the configured Framista server at `/api/ai/analyze` after a short pause. Local DETR and SegFormer models estimate objects and sky coverage. Suggestions are based on those estimates and measured pixels. A busy or unavailable vision service leaves pixel analysis available. The language planner receives text and edit context. No additional external API is required.
+After upload or a committed edit, the browser measures visible pixels for brightness, contrast, color, edge detail and framing. Even with chat closed it sends a PNG preview (long edge up to 540 pixels) to the configured PixMixa server at `/api/ai/analyze` after a short pause. Local DETR and SegFormer models estimate objects and sky coverage. Suggestions are based on those estimates and measured pixels. A busy or unavailable vision service leaves pixel analysis available. The language planner receives text and edit context. No additional external API is required.
 
 Browse the suggestion cards or choose **Improve My Photo** for a reversible set of tonal and detail adjustments. Subject-specific changes such as a white backdrop or sky color have separate previews. Ask for a professional look, then choose a finish. Try saying "Just a little" in a brightness preview, followed by "Yes, and improve contrast too." This commits brightness and previews contrast separately. Use the scan icon to revisit analysis or the trash icon to clear chat.
 
@@ -111,9 +111,9 @@ Restart the backend after installation. The default planner uses Qwen2.5-1.5B-In
 | LLM_GPU_LAYERS | -1 for all layers on an offload-capable build, 0 for CPU |
 | LLM_API_KEY | Optional server-side bearer token for HTTP |
 
-Set these in the server process environment. A remote provider receives the instruction, recent messages and editing metadata. The planner receives no image pixels or audio. The server validates up to eight tools before the browser runs them. Detection and inpainting send image data to Framista. Project history stores up to 60 messages. Attachments remain available during the session until removed or replaced.
+Set these in the server process environment. A remote provider receives the instruction, recent messages and editing metadata. The planner receives no image pixels or audio. The server validates up to eight tools before the browser runs them. Detection and inpainting send image data to PixMixa. Project history stores up to 60 messages. Attachments remain available during the session until removed or replaced.
 
-Dictation is hidden by default. Set VITE_ASSISTANT_DICTATION=true in the frontend build environment and restart Vite to enable it for voice testing. Use the microphone inside the draft over HTTPS or localhost in a browser with MediaRecorder and Web Audio. Choose a language and tap the microphone. Tap the square to stop, or wait ten seconds after speaking. Recording also stops at 59 seconds. Cancel discards the recording. Stop submits the clip to the Framista server for local Whisper transcription. Review the appended text and click Send to run the instruction. Install the dependencies in backend/voice-requirements.txt for PyAV container decoding.
+Dictation is hidden by default. Set VITE_ASSISTANT_DICTATION=true in the frontend build environment and restart Vite to enable it for voice testing. Use the microphone inside the draft over HTTPS or localhost in a browser with MediaRecorder and Web Audio. Choose a language and tap the microphone. Tap the square to stop, or wait ten seconds after speaking. Recording also stops at 59 seconds. Cancel discards the recording. Stop submits the clip to the PixMixa server for local Whisper transcription. Review the appended text and click Send to run the instruction. Install the dependencies in backend/voice-requirements.txt for PyAV container decoding.
 
 From backend run .venv\Scripts\python.exe -m unittest test_planner test_voice. For the browser check run node voice.test.cjs brighter.wav silence.wav using a short recording of “Make this picture brighter” with at least twelve seconds of trailing silence and a separate silent WAV file.
 
@@ -122,7 +122,7 @@ From backend run .venv\Scripts\python.exe -m unittest test_planner test_voice. F
 
 The default [Qwen2.5-1.5B-Instruct GGUF](https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct-GGUF) uses the Apache 2.0 license. The download script checks the SHA-256 of the 1.12 GB Q4_K_M file. Keep the weights in backend/models on persistent disk. Include the upstream license and notices if redistributing weights.
 
-From the repository root, verify the Python service independently and then start Framista.
+From the repository root, verify the Python service independently and then start PixMixa.
 
 ~~~powershell
 .\backend\.venv\Scripts\python.exe backend\llm_service.py "Get rid of the person on the left."
@@ -153,8 +153,8 @@ On a persistent Linux host, install the OS packages from backend/system-requirem
 
 GET /api/health/dependencies checks module discovery, model files and FFmpeg tools. It does not test inference or contact any provider. On Vercel, absent bundled photo weights can be downloaded on demand to temporary storage. Qwen and Whisper require separate model setup. A remote-unverified response from /api/ai/health requires a real edit to confirm connectivity. If the planner is offline the browser attempts supported commands locally and labels the fallback. Subject detection, inpainting and other server operations still need the corresponding backend.
 
-- **framista-api** uses the backend root, FastAPI and main.py. Deploy backend/targets.json with it. The base dependencies support HTTP-based language planning if a reachable OpenAI-compatible endpoint is configured above. Keep any API key on the backend only.
-- **framista-ui** uses the frontend root, Vite, npm run build and dist. frontend/vercel.json routes /api/* to https://framista-api.vercel.app/api/* via an [external rewrite](https://vercel.com/docs/routing/rewrites) and serves both editor routes on reload. Local development retains the Vite proxy.
+- **PixMixa API** uses the backend root, FastAPI and main.py. Deploy backend/targets.json with it. The base dependencies support HTTP-based language planning if a reachable OpenAI-compatible endpoint is configured above. Keep any API key on the backend only.
+- **PixMixa UI** uses the frontend root, Vite, npm run build and dist. frontend/vercel.json routes /api/* to https://framista-api.vercel.app/api/* via an [external rewrite](https://vercel.com/docs/routing/rewrites) and serves both editor routes on reload. Local development retains the Vite proxy.
 - Deploy the API first. Verify https://framista-api.vercel.app/api/health and then https://framista-ui.vercel.app/api/health return the same JSON. Check /api/ai/health separately. A healthy HTTP server does not guarantee the models or FFmpeg are available. Use the persistent host setup above for full inference and large media processing.
 
 

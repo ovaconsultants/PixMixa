@@ -42,7 +42,7 @@ def model_path(name):
     local = folder / name
     if not os.getenv("VERCEL") or local.is_file():
         return local
-    cache = Path(tempfile.gettempdir()) / "framista-photo" / digests[name]
+    cache = Path(tempfile.gettempdir()) / "pixmixa-photo" / digests[name]
     cache.mkdir(parents=True, exist_ok=True)
     target = cache / name
     if target.is_file():

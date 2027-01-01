@@ -712,7 +712,7 @@ export function useAssistant({
           <Sparkles size={19} />
         </span>
         <h2>
-          Framista AI Assistant
+          PixMixa AI Assistant
           <small>
             {job
               ? "Working on your photo"
@@ -771,7 +771,7 @@ export function useAssistant({
         )}
         {messages.map(({ user, text }, i) => (
           <p key={i} className={user ? "fromUser" : ""}>
-            <strong>{user ? "You" : "Framista"}</strong>
+            <strong>{user ? "You" : "PixMixa"}</strong>
             {!user &&
             text.startsWith("The language model is unavailable.") &&
             messages[i - 1]?.user ? (
@@ -802,7 +802,7 @@ export function useAssistant({
             </button>
             <small>
               Optional download from Hugging Face. Runs in this browser and uses
-              local storage when available. Framista checks the proposed edit
+              local storage when available. PixMixa checks the proposed edit
               before previewing it.
             </small>
           </div>
