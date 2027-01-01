@@ -1,3 +1,4 @@
+import { track, fault } from "./account";
 import { useAssistant } from "./Assistant";
 import { MessageCircle } from "lucide-react";
 import { BackgroundStudio } from "./BackgroundStudio";
@@ -106,6 +107,7 @@ export default function Photo({ initial }) {
   const manual = correcting || tool === "Select";
 
   function commit(next) {
+    track(next.bg!==s.bg || next.back!==s.back ? next.bg==="Transparent" ? "BACKGROUND_REMOVE":"BACKGROUND_REPLACE":"IMAGE_EDIT");
     P([...past.slice(-49), s]);
     N([]);
     group.current = {};
@@ -146,8 +148,10 @@ export default function Photo({ initial }) {
       panMode(false);
       T("Assistant");
       showChat(true);
+      track("AI_ASSISTANT");
     }
   }
+  React.useEffect(()=>{if(location.hash==="#assistant" && file && !chatOpen) {toggleChat();history.replaceState(null,"",location.pathname+location.search)}},[file]);
   const assistant = useAssistant({
     base,
     canvas,
@@ -211,6 +215,7 @@ export default function Photo({ initial }) {
   });
   const editing = !before && !pan;
   function set(p) {
+    if(Date.now()-group.current.at>350 || group.current.key!==Object.keys(p).join()) track(p.bg==="Transparent"?"BACKGROUND_REMOVE":p.bg||p.back?"BACKGROUND_REPLACE":"IMAGE_EDIT");
     const key = Object.keys(p).join();
     const now = Date.now();
     if (
@@ -416,6 +421,7 @@ export default function Photo({ initial }) {
         const g = dest.getContext("2d");
         g.drawImage(c, 0, 0);
       } catch (e) {
+      fault("PROCESSING");
         if (live) E(e);
       } finally {
         if (live) B(false);
@@ -502,9 +508,11 @@ export default function Photo({ initial }) {
       a.href = URL.createObjectURL(blob);
       a.download = "PixMixa." + s.format.toLowerCase();
       a.click();
+      track("FILE_EXPORT");
       setTimeout(() => URL.revokeObjectURL(a.href), 30000);
       toast.success("Image export is ready.");
     } catch (e) {
+      fault("PROCESSING");
       E(e);
     } finally {
       B(false);
@@ -576,10 +584,12 @@ export default function Photo({ initial }) {
       C(await encode(c));
       if (cut) set(removal());
     } catch (e) {
+      fault("PROCESSING");
       E(e);
     }
   }
   async function enhance() {
+    track("ENHANCE");
     const c = surface(96, 96),
       g = c.getContext("2d");
     g.drawImage(img, 0, 0, 96, 96);
@@ -612,6 +622,7 @@ export default function Photo({ initial }) {
             assistant.reset();
             uploading.current = true;
             F(e.target.files[0]);
+            track("IMAGE_UPLOAD");
             e.target.value = "";
             S(empty);
             P([]);

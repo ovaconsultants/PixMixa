@@ -1,6 +1,7 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "rewrites": [
+    { "source": "/:page(login|signup|forgot|reset|profile|contact|admin)", "destination": "/index.html" },
     { "source": "/photo-editor", "destination": "/index.html" },
     { "source": "/passport-photo-maker", "destination": "/index.html" },
     { "source": "/video-editor", "destination": "/index.html" }

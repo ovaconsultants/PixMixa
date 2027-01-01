@@ -13,6 +13,7 @@ from fastapi import FastAPI, Form, HTTPException, UploadFile
 from fastapi.responses import FileResponse, Response
 from pydantic import BaseModel, Field, TypeAdapter, ValidationError
 
+import accounts
 import llm_service
 from dependencies import inventory
 from planner import router as planner_router
@@ -32,15 +33,19 @@ async def lifespan(app):
 
 
 app = FastAPI(title="PixMixa", lifespan=lifespan)
+accounts.install(app)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=[
         "http://localhost:5173",
         "http://127.0.0.1:5173",
         "https://pixmixa.vercel.app",
+        "https://pixmixa.com",
+        "https://www.pixmixa.com",
     ],
     allow_methods=["GET", "POST"],
-    allow_headers=["content-type"],
+    allow_headers=["content-type", "authorization", "x-prompt-id"],
+    expose_headers=["X-Request-ID"],
 )
 
 

@@ -262,6 +262,31 @@ async def generate(data, cancelled):
 @router.post("/api/ai/interpret")
 @router.post("/api/assistant/plan")
 async def plan(data: Instruction, request: Request):
+    import accounts
+    loop = asyncio.get_running_loop()
+    started = loop.time()
+    direct = await asyncio.to_thread(accounts.start_plan, request, data.prompt)
+    status = "FAILED"
+    try:
+        result = await run_plan(data, request)
+        status = "SUCCESS"
+        return result
+    except HTTPException as exc:
+        if exc.status_code == 499:
+            status = "CANCELLED"
+        raise
+    finally:
+        if direct:
+            result = accounts.Outcome(id=direct, status=status, model="server",
+                                      ms=round((loop.time()-started)*1000))
+            try:
+                await asyncio.to_thread(accounts.outcome, request, result)
+            except (HTTPException, accounts.psycopg.Error):
+                # History may have been removed while the model was running.
+                pass
+
+
+async def run_plan(data: Instruction, request: Request):
     cancelled = Event()
     task = asyncio.create_task(generate(data, cancelled))
     try:

@@ -2,6 +2,10 @@
 
 A local React and FastAPI studio for photo editing, AI-assisted retouching and FFmpeg video editing.
 
+## Accounts and deployment
+
+Sign-in is required. Follow [Supabase setup and verification](supabase/README.md) before opening the editor or running authenticated tests.
+
 ## Passport Photo Maker
 
 Open **Passport Photo Maker** at `/passport-photo-maker`. The tool uses the browser's image decoder, including HEIC where available. Automatic checks run locally. Only choosing **Remove Glasses with AI** sends a face crop and mask to the configured PixMixa FastAPI server. The crop and print layouts are independent of the project library. The client uses [MediaPipe Face Detector](https://ai.google.dev/edge/mediapipe/solutions/vision/face_detector) with the bundled [BlazeFace short-range model](https://storage.googleapis.com/mediapipe-models/face_detector/blaze_face_short_range/float16/1/blaze_face_short_range.tflite). Review the MediaPipe Tasks NOTICE in the frontend dependency for its metrics disclosure.

@@ -1,14 +1,10 @@
+import {member} from "./account";
 import React, { useEffect, useRef, useState, useCallback } from "react";
 import { Copy, Pencil, Trash2, Save, Search } from "lucide-react";
 import { friendlyError, toast } from "./toast";
 let connection;
 async function openDatabase() {
-  // Reuse existing projects and media in place, without copying large videos.
-  const legacy = "framista-studio";
-  const databases = await indexedDB.databases?.().catch(() => null);
-  const name = !databases || databases.some((db) => db.name === legacy)
-    ? legacy
-    : "pixmixa-studio";
+  const name = "pixmixa-studio-" + member.id;
   return new Promise((ok, no) => {
     const req = indexedDB.open(name, 1);
     req.onupgradeneeded = () => {

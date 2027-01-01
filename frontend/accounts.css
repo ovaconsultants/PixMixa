@@ -1,0 +1,185 @@
+.account {
+  padding: clamp(24px, 5vw, 64px) 0;
+  color: var(--ink);
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.account.publicAccount {
+  max-width: 470px;
+}
+.account section,
+.dataTable,
+.userMenu > div {
+  background: var(--panel);
+  color: var(--ink);
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  box-shadow: 0 12px 42px #24135d09;
+  padding: clamp(16px, 3vw, 32px);
+  min-width: 0;
+}
+.account h1 {
+  margin: 18px 0 26px;
+}
+.account h2 {
+  margin: 0 0 16px;
+  display: block;
+}
+.account h3 {
+  margin: 0;
+}
+.account form,
+.account label {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+.account form {
+  gap: 16px;
+  margin: 20px 0;
+}
+.account label {
+  font-weight: 600;
+}
+.account input:not([type="checkbox"]),
+.account textarea,
+.account select {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  height: auto;
+  font: inherit;
+  color: inherit;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 11px;
+  accent-color: var(--purple);
+}
+.account input:focus,
+.account textarea:focus {
+  outline: 2px solid var(--purple);
+}
+.account .primary {
+  padding: 13px;
+  background: var(--purple);
+  color: white;
+  justify-content: center;
+  border-radius: 12px;
+}
+.account input[type="file"] {
+  position: static;
+  opacity: 1;
+  max-width: 100%;
+}
+.account .opt {
+  display: flex;
+  font-weight: 400;
+}
+.account a,
+.account button:not(.primary) {
+  color: var(--purple);
+  text-decoration: none;
+  font-weight: 600;
+}
+.account .links,
+.account .filters {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  flex-wrap: wrap;
+  margin: 20px 0;
+}
+.account [aria-current="true"] {
+  box-shadow: 0 2px var(--purple);
+}
+.account .filters > * {
+  flex: 1 1 145px;
+}
+.account small {
+  font-size: 14px;
+  color: var(--muted);
+}
+.account img {
+  border-radius: 50%;
+  object-fit: cover;
+}
+.accountGrid,
+.stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr));
+  gap: 20px;
+  align-items: start;
+}
+.stats {
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+}
+.stats b {
+  font-size: 32px;
+  color: var(--purple);
+}
+.dataTable {
+  overflow: auto;
+  padding: 0;
+  max-height: 68vh;
+}
+.dataTable table {
+  border-collapse: collapse;
+  width: 100%;
+  font-size: 14px;
+}
+.dataTable td,
+.dataTable th {
+  text-align: left;
+  vertical-align: top;
+  min-width: 145px;
+  max-width: 370px;
+  white-space: pre-wrap;
+  padding: 14px;
+  border-bottom: 1px solid var(--line);
+}
+.dataTable th {
+  position: sticky;
+  top: 0;
+  background: var(--soft);
+}
+.dataTable td:first-child {
+  min-width: 210px;
+}
+.account summary,
+.userMenu summary {
+  cursor: pointer;
+}
+.userMenu {
+  position: relative;
+}
+.userMenu summary {
+  display: flex;
+  list-style: none;
+}
+.userMenu > div {
+  position: absolute;
+  right: -40px;
+  top: 36px;
+  width: min(260px, 85vw);
+  padding: 12px;
+  z-index: 10000;
+  max-height: 75vh;
+  overflow: auto;
+}
+.userMenu > div a,
+.userMenu > div button {
+  display: block;
+  padding: 9px;
+  font-size: 14px;
+}
+.userMenu > div a:hover {
+  background: var(--soft);
+  border-radius: 8px;
+}
+.account [role="alert"] {
+  color: #bb3846;
+}
+.account button:disabled {
+  opacity: 0.5;
+}

@@ -56,7 +56,8 @@ function Dashboard() {
     </main>
   );
 }
-function Studio() {
+import {Gate,Menu,AccountPage} from "./Accounts";
+function Studio({user}) {
   const id = new URLSearchParams(location.search).get("id");
   const [project, J] = useState(null),
     [projectLoaded, setProjectLoaded] = useState(!id || type === "passport");
@@ -104,6 +105,7 @@ function Studio() {
             <ContactRound size={19} />
             Passport Photo Maker
           </a>
+          <Menu user={user}/>
           <button
             title="Switch theme"
             onClick={() => {
@@ -116,7 +118,7 @@ function Studio() {
         </nav>
       </header>
       <Suspense fallback={<main role="status">Opening workspace...</main>}>
-        {type === "passport" ? (
+        {["profile","contact","admin"].includes(type) ? <AccountPage user={user}/> : type === "passport" ? (
           <Passport />
         ) : !projectLoaded ? (
           <main>Reading project...</main>
@@ -133,6 +135,6 @@ function Studio() {
 }
 createRoot(document.getElementById("root")).render(
   <ToastProvider>
-    <Studio />
+    <Gate>{user=><Studio user={user}/>}</Gate>
   </ToastProvider>,
 );

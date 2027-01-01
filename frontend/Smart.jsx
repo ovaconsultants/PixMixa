@@ -1,5 +1,6 @@
 ﻿import React, { useRef, useState, useEffect } from "react";
-import { apiUrl } from "./api.mjs";
+import { fault } from "./account";
+import { apiUrl, apiFetch } from "./api.mjs";
 import { surface, bitmap, drawPath, render } from "./render";
 import { Range } from "./Tools";
 
@@ -18,7 +19,7 @@ export async function request(action, c, signal, mask, x, y, params = {}) {
     data.append("x", x);
     data.append("y", y);
   }
-  const response = await fetch(apiUrl("/photo/" + action), {
+  const response = await apiFetch(apiUrl("/photo/" + action), {
     method: "POST",
     body: data,
     signal,
@@ -126,7 +127,7 @@ export function useSmart({
       const result = await fn(controller.signal);
       if (!controller.signal.aborted) result?.();
     } catch (err) {
-      if (!controller.signal.aborted) E(err);
+      if (!controller.signal.aborted) {fault("PROCESSING"); E(err);}
     } finally {
       active.current = null;
       J("");

@@ -1,5 +1,5 @@
 import { interpret } from "./commands.mjs";
-import { apiUrl } from "./api.mjs";
+import { apiUrl, apiFetch } from "./api.mjs";
 
 // Only use the editor's bounded command set when the planner cannot respond.
 // A server validation failure must still go through its clarification flow.
@@ -93,15 +93,16 @@ async function useDevice(payload, signal, progress, download) {
 export async function requestPlan(
   payload,
   signal,
-  { download = false, progress } = {},
+  { download = false, progress, submission } = {},
 ) {
   if (download) return useDevice(payload, signal, progress, true);
   let response;
   try {
-    response = await fetch(apiUrl("/assistant/plan"), {
+    const trace = await submission;
+    response = await apiFetch(apiUrl("/assistant/plan"), {
       method: "POST",
       signal,
-      headers: { "Content-Type": "application/json" },
+      headers: { "Content-Type": "application/json", ...(trace ? {"X-Prompt-ID": trace.id} : {}) },
       body: JSON.stringify(payload),
     });
     if (response.status < 500 && response.status !== 404) {

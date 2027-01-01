@@ -7,6 +7,10 @@ from voice import limit, slot
 
 
 class VoiceTest(unittest.TestCase):
+    def setUp(self):
+        self.enterContext(patch('accounts.authenticate'))
+        self.enterContext(patch('accounts.report'))
+
     def post(self, data, language="en", mime="application/octet-stream"):
         with TestClient(app) as client:
             return client.post(

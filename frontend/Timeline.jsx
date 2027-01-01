@@ -1,3 +1,4 @@
+import { track } from "./account";
 import React, { useEffect, useRef } from "react";
 import {
   Scissors,
@@ -161,6 +162,7 @@ function Editor({
     update({ selection: next }, next[i]);
   }
   function apply(action) {
+    track(action==="trim"?"VIDEO_TRIM":"VIDEO_CUT");
     const next = action === "trim" ? editClips(clips, selection, action) : cut;
     const t = action === "trim" ? 0 : Math.min(start, lengthOf(next));
     const mapped = {};

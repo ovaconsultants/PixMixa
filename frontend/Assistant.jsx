@@ -1,3 +1,4 @@
+import { beginPrompt, fault } from "./account";
 import { requestPlan } from "./assistantPlan.mjs";
 import {
   Insight,
@@ -220,6 +221,8 @@ export function useAssistant({
     voice.close();
     const reply = text.trim();
     if (!reply && !point) return;
+    const usage=beginPrompt(reply);
+    try {
     let prompt = pending?.prompt || reply,
       answers = { ...pending?.answers };
     offerModel("");
@@ -437,6 +440,7 @@ export function useAssistant({
       try {
         localized = translateClause(reply);
       } catch (err) {
+      usage.status=err.name==="AbortError"?"CANCELLED":err instanceof Clarify?"SUCCESS":"FAILED";
         toast.error(
           friendlyError(err, "Could not understand that response. Try again."),
         );
@@ -505,9 +509,11 @@ export function useAssistant({
             history: baseState.assistantHistory || [],
           },
           handle.signal,
-          { download, progress },
+          { download, progress, submission:usage.pending },
         );
         handle.signal.throwIfAborted();
+        usage.model=device?"device-qwen":local?"built-in":"server";
+        if(status>=400) usage.status="FAILED";
         setPlannerMode(
           device
             ? "On-device Qwen"
@@ -650,6 +656,7 @@ export function useAssistant({
             : "Compare the two versions before applying."),
       );
     } catch (err) {
+      usage.status=err.name==="AbortError"?"CANCELLED":err instanceof Clarify?"SUCCESS":"FAILED";
       if (handle.signal.aborted) message("Cancelled. The photo is unchanged.");
       else {
         if (manualMask) wait(pending);
@@ -683,6 +690,7 @@ export function useAssistant({
       controller.current = null;
       progress("");
     }
+    } catch(error) {usage.status="FAILED";throw error} finally {usage.finish()}
   }
   async function upload(e) {
     const file = e.target.files?.[0];
@@ -698,6 +706,7 @@ export function useAssistant({
       const im = await bitmap(file);
       if (im.width * im.height > 32000000) throw Error();
     } catch {
+      fault("UPLOAD");
       toast.warning("Choose a readable JPG, PNG or WebP up to 50 MB and 32 MP.");
       return;
     }

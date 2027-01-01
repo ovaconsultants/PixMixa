@@ -1,3 +1,4 @@
+import { track, fault } from "./account";
 import { Project } from "./Projects";
 import { Monitor, Visuals, Sequence } from "./VideoTools";
 import { finish } from "./video";
@@ -13,7 +14,7 @@ import { lengthOf, sourceAt, exportRanges } from "./clips.mjs";
 import Timeline from "./Timeline";
 import React, { useRef, useState, useEffect, useCallback } from "react";
 import { friendlyError, toast } from "./toast";
-import { apiUrl } from "./api.mjs";
+import { apiUrl, apiFetch } from "./api.mjs";
 
 import {
   Film,
@@ -162,7 +163,7 @@ export default function App({ initial }) {
       if (/\.aac$/i.test(title)) {
         const data = new FormData();
         data.append("audio", file);
-        const response = await fetch(apiUrl("/audio-preview"), {
+        const response = await apiFetch(apiUrl("/audio-preview"), {
           method: "POST",
           body: data,
         });
@@ -193,6 +194,7 @@ export default function App({ initial }) {
         : [...tracks, clip];
       if (next.length > 24 || new Set(next.map((c) => c.file)).size > 12)
         throw Error("Use up to 12 audio sources and 24 clips.");
+      track("AUDIO_ADD");
       if (total > 0 && !result) {
         if (clip.offset >= total) clip.offset = 0;
         clip.end = Math.min(duration, total - clip.offset);
@@ -207,6 +209,7 @@ export default function App({ initial }) {
       setReplace(null);
       toast.success("Audio added to the timeline.");
     } catch (e) {
+      fault("PROCESSING");
       E(e);
     } finally {
       setLoading(false);
@@ -286,7 +289,7 @@ export default function App({ initial }) {
     if (extra) body.append("extra", extra);
     body.append("speed", speed);
     body.append("reverse", reverse);
-    const r = await fetch(apiUrl("/sequence"), { method: "POST", body });
+    const r = await apiFetch(apiUrl("/sequence"), { method: "POST", body });
     if (!r.ok) {
       const detail = (await r.json().catch(() => null))?.detail;
       throw Error(
@@ -303,6 +306,7 @@ export default function App({ initial }) {
       W({ ...visual, local: undefined });
       toast.success("Clips joined successfully.");
     } catch (e) {
+      fault("PROCESSING");
       E(e);
     } finally {
       B(false);
@@ -334,6 +338,7 @@ export default function App({ initial }) {
     );
   }
   function update(patch, time, local) {
+    if(patch.clips) track("VIDEO_EDIT");
     if (patch.clips && (visual.local || local))
       W({ ...visual, local: local || {} });
     stop();
@@ -416,6 +421,7 @@ export default function App({ initial }) {
   function change(set, value) {
     stop();
     if (set === V || set === R) setPosition(0);
+    if (set === V && value) track("VIDEO_UPLOAD");
     if (set === V) W({});
     if (set === V)
       setEdit((old) => ({
@@ -450,7 +456,7 @@ export default function App({ initial }) {
       }
       body.append("compression", compression);
 
-      const response = await fetch(apiUrl("/replace"), { method: "POST", body });
+      const response = await apiFetch(apiUrl("/replace"), { method: "POST", body });
       if (
         !response.ok ||
         !response.headers.get("content-type")?.includes("video/mp4")
@@ -468,9 +474,11 @@ export default function App({ initial }) {
         mp4 = await finish(mp4, visual, clips, G,video);
       }
       if (!mp4.size) throw Error("The export was empty. Please try again.");
+      track("VIDEO_EXPORT");
       R({ url: URL.createObjectURL(mp4), size: mp4.size });
       toast.success("Video export is ready to download.");
     } catch (e) {
+      fault("PROCESSING");
       E(
         e instanceof TypeError
           ? "Cannot reach the editor server. Check that it is available."
@@ -782,7 +790,7 @@ export default function App({ initial }) {
             </div>
             {result ? (
               <a
-                ref={downloadLink}
+                ref={downloadLink} onClick={()=>track("FILE_EXPORT")}
                 className="primary"
                 href={preview}
                 download={

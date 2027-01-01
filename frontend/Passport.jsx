@@ -53,6 +53,7 @@ const fresh = { angle: 0, x: 0, y: 0, zoom: 1 };
 
 const byteLimit = 32 * 1024 * 1024;
 
+import {track,fault} from "./account";
 async function smallerCopy(original) {
   const { naturalWidth: w, naturalHeight: h } = original;
   // Bound the working canvas even for noisy, poorly compressible RGBA photos.
@@ -334,8 +335,10 @@ export default function Passport() {
       setInstructions(false);
       if (reduction)
         toast.info("Large photo resized on this device to preserve performance.");
+      track("IMAGE_UPLOAD");
       toast.success("Image uploaded successfully.");
     } catch (err) {
+      fault("UPLOAD");
       if (url) URL.revokeObjectURL(url);
       if (ticket === seq.current)
         toast.error(
@@ -536,6 +539,7 @@ export default function Passport() {
           await makePDF(photo, pages, guides),
           name + "-" + copies + "-copies.pdf",
         );
+      track("FILE_EXPORT");
       if (kind === "print") printPages(photo, pages, guides);
       toast.success(
         kind === "photo"

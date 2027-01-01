@@ -13,6 +13,10 @@ from media import replace_audio, run
 
 
 class EditorTest(unittest.TestCase):
+    def setUp(self):
+        self.enterContext(patch('accounts.authenticate'))
+        self.enterContext(patch('accounts.report'))
+
     def test_hosted_dependencies(self):
         client = TestClient(app)
         with patch.dict("os.environ", {"VERCEL": "1"}), \

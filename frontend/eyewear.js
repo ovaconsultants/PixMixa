@@ -1,6 +1,6 @@
 import { surface } from "./surface";
 import { eyewearMask } from "./passportEyewear.mjs";
-import { apiUrl } from "./api.mjs";
+import { apiUrl, apiFetch } from "./api.mjs";
 let worker,
   seq = 0;
 const jobs = new Map();
@@ -88,7 +88,7 @@ export async function removeEyewear({ photo, region, rgba, dark }, signal) {
   const form = new FormData();
   form.append("image", await png(face), "face.png");
   form.append("mask", await png(mask), "mask.png");
-  const response = await fetch(apiUrl("/photo/remove"), {
+  const response = await apiFetch(apiUrl("/photo/remove"), {
     method: "POST",
     body: form,
     signal,
