@@ -13,6 +13,7 @@ import { lengthOf, sourceAt, exportRanges } from "./clips.mjs";
 import Timeline from "./Timeline";
 import React, { useRef, useState, useEffect, useCallback } from "react";
 import { friendlyError, toast } from "./toast";
+import { apiUrl } from "./api.mjs";
 
 import {
   Film,
@@ -161,7 +162,7 @@ export default function App({ initial }) {
       if (/\.aac$/i.test(title)) {
         const data = new FormData();
         data.append("audio", file);
-        const response = await fetch("/api/audio-preview", {
+        const response = await fetch(apiUrl("/audio-preview"), {
           method: "POST",
           body: data,
         });
@@ -285,7 +286,7 @@ export default function App({ initial }) {
     if (extra) body.append("extra", extra);
     body.append("speed", speed);
     body.append("reverse", reverse);
-    const r = await fetch("/api/sequence", { method: "POST", body });
+    const r = await fetch(apiUrl("/sequence"), { method: "POST", body });
     if (!r.ok) {
       const detail = (await r.json().catch(() => null))?.detail;
       throw Error(
@@ -449,7 +450,7 @@ export default function App({ initial }) {
       }
       body.append("compression", compression);
 
-      const response = await fetch("/api/replace", { method: "POST", body });
+      const response = await fetch(apiUrl("/replace"), { method: "POST", body });
       if (
         !response.ok ||
         !response.headers.get("content-type")?.includes("video/mp4")

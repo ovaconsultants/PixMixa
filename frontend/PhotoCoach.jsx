@@ -10,6 +10,7 @@ import { surface } from "./render";
 import { encode } from "./Smart";
 import { measure, advise, adjust } from "./photoAdvice.mjs";
 import { toast } from "./toast";
+import { apiUrl } from "./api.mjs";
 
 function sample(source, size) {
   const k = Math.min(1, size / Math.max(source.width, source.height));
@@ -80,7 +81,7 @@ export function useAnalysis() {
         const body = new FormData();
         body.append("image", await encode(sample(frame, 540)), "preview.png");
         const detect = () =>
-          fetch("/api/ai/analyze", {
+          fetch(apiUrl("/ai/analyze"), {
             method: "POST",
             body,
             signal,

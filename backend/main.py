@@ -3,6 +3,7 @@ from typing import Literal
 import asyncio
 from threading import Lock, Event
 from fastapi import Request
+from fastapi.middleware.cors import CORSMiddleware
 import shutil
 import subprocess
 import tempfile
@@ -31,6 +32,16 @@ async def lifespan(app):
 
 
 app = FastAPI(title="PixMixa", lifespan=lifespan)
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=[
+        "http://localhost:5173",
+        "http://127.0.0.1:5173",
+        "https://pixmixa.vercel.app",
+    ],
+    allow_methods=["GET", "POST"],
+    allow_headers=["content-type"],
+)
 
 
 @app.get("/")

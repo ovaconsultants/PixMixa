@@ -1,4 +1,5 @@
 ﻿import React, { useRef, useState, useEffect } from "react";
+import { apiUrl } from "./api.mjs";
 import { surface, bitmap, drawPath, render } from "./render";
 import { Range } from "./Tools";
 
@@ -17,7 +18,7 @@ export async function request(action, c, signal, mask, x, y, params = {}) {
     data.append("x", x);
     data.append("y", y);
   }
-  const response = await fetch("/api/photo/" + action, {
+  const response = await fetch(apiUrl("/photo/" + action), {
     method: "POST",
     body: data,
     signal,

@@ -153,8 +153,8 @@ On a persistent Linux host, install the OS packages from backend/system-requirem
 
 GET /api/health/dependencies checks module discovery, model files and FFmpeg tools. It does not test inference or contact any provider. On Vercel, absent bundled photo weights can be downloaded on demand to temporary storage. Qwen and Whisper require separate model setup. A remote-unverified response from /api/ai/health requires a real edit to confirm connectivity. If the planner is offline the browser attempts supported commands locally and labels the fallback. Subject detection, inpainting and other server operations still need the corresponding backend.
 
-- **PixMixa production** serves the UI and `/api/*` from `https://pixmixa.vercel.app`. The frontend uses same-origin API paths; `frontend/vercel.json` only provides the editor-route fallbacks. Keep API routing in the production deployment configuration rather than rewriting `/api/*` back to the same hostname. Local development retains the Vite proxy.
-- Verify `https://pixmixa.vercel.app/api/health` and `/api/health/dependencies`. Check `/api/ai/health` separately. A healthy HTTP server does not guarantee the models or FFmpeg are available. Use the persistent host setup above for full inference and large media processing.
+- **PixMixa UI** uses the frontend root, Vite, `npm run build` and `dist`. API requests go directly to `http://localhost:8000` in development and `https://pixmixa-api.vercel.app` in production; override the origin with `VITE_API_BASE_URL` if needed. The API allows requests from the local editor and `https://pixmixa.vercel.app`. `frontend/vercel.json` provides editor-route fallbacks only.
+- Verify `https://pixmixa-api.vercel.app/api/health` and `/api/health/dependencies`. Check `/api/ai/health` separately. A healthy HTTP server does not guarantee the models or FFmpeg are available. Use the persistent host setup above for full inference and large media processing.
 
 
 ### Browser checks

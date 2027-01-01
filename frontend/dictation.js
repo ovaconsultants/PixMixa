@@ -1,3 +1,5 @@
+import { apiUrl } from "./api.mjs";
+
 export const canRecord = !!(
   navigator.mediaDevices?.getUserMedia &&
   window.MediaRecorder &&
@@ -86,11 +88,14 @@ export async function transcribe(audio, language, signal) {
     for (const delay of [0, 500, 1000, 2000, 3000]) {
       if (delay) await new Promise((resolve) => setTimeout(resolve, delay));
       request.signal.throwIfAborted();
-      response = await fetch("/api/voice/transcribe?language=" + language, {
-        method: "POST",
-        body: audio,
-        signal: request.signal,
-      });
+      response = await fetch(
+        apiUrl("/voice/transcribe?language=" + language),
+        {
+          method: "POST",
+          body: audio,
+          signal: request.signal,
+        },
+      );
       if (response.status !== 429) break;
     }
     const data = await response.json().catch(() => null);

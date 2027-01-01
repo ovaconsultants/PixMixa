@@ -3,6 +3,7 @@ import { Range, stamp } from "./Timeline";
 import { split } from "./music.mjs";
 import { Scissors, Trash2, RefreshCw } from "lucide-react";
 import { toast } from "./toast";
+import { apiUrl } from "./api.mjs";
 
 export const newId = () => crypto.randomUUID();
 
@@ -87,7 +88,7 @@ function waveform(file) {
   if (!waves.has(file)) {
     const data = new FormData();
     data.append("audio", file);
-    const result = fetch("/api/waveform", { method: "POST", body: data })
+    const result = fetch(apiUrl("/waveform"), { method: "POST", body: data })
       .then((response) => {
         if (!response.ok) throw Error();
         return response.blob();

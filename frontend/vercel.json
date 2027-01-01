@@ -1,7 +1,6 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "rewrites": [
-    { "source": "/api/:path*", "destination": "https://pixmixa-api.vercel.app/api/:path*" },
     { "source": "/photo-editor", "destination": "/index.html" },
     { "source": "/passport-photo-maker", "destination": "/index.html" },
     { "source": "/video-editor", "destination": "/index.html" }
