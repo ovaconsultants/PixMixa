@@ -1,6 +1,7 @@
 """Describe the visible preview with the editor's existing local vision models."""
 
 import asyncio
+import logging
 from threading import Event, Lock
 
 from fastapi import APIRouter, HTTPException, Request, UploadFile
@@ -8,6 +9,7 @@ from fastapi import APIRouter, HTTPException, Request, UploadFile
 from planner import targets
 
 router = APIRouter()
+logger = logging.getLogger(__name__)
 slot = Lock()
 
 
@@ -66,6 +68,7 @@ async def analyze(request: Request, image: UploadFile):
     except HTTPException:
         raise
     except Exception:
+        logger.exception("Scene analysis failed")
         raise HTTPException(503, "Scene detection unavailable. Check the photo models.")
     finally:
         slot.release()
