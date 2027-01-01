@@ -27,7 +27,7 @@ export default function PassportEyewear({
       .catch(() => {
         if (live) {
           set({ failure: true });
-          toast.warning("Could not check for glasses. Check manually.");
+          toast.error("Could not check for glasses. Check manually.");
         }
       });
     return () => {

@@ -99,7 +99,7 @@ export function useAnalysis() {
       } catch {
           if (current.current === task) {
           set({ ...advise(metrics, null), metrics, thumb, status: "limited" });
-            toast.warning(
+            toast.error(
               "AI photo analysis is unavailable; local photo suggestions are still available.",
             );
           }

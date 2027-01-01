@@ -437,7 +437,7 @@ export function useAssistant({
       try {
         localized = translateClause(reply);
       } catch (err) {
-        toast.warning(
+        toast.error(
           friendlyError(err, "Could not understand that response. Try again."),
         );
         return;

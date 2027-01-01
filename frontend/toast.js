@@ -1,8 +1,6 @@
 const durations = {
-  error: 5000,
-  warning: 4000,
-  info: 4000,
-  success: 3000,
+  error: 10000,
+  warning: 10000,
 };
 
 let entries = [];
@@ -16,6 +14,7 @@ function publish() {
 }
 
 function enqueue(type, message) {
+  if (type !== "error" && type !== "warning") return;
   const text = String(message ?? "").trim();
   if (!text) return;
 
@@ -26,7 +25,7 @@ function enqueue(type, message) {
   if (duplicate) return duplicate.id;
 
   const key = type + "\0" + text;
-  if (now - (recent.get(key) || 0) < 5000) return;
+  if (now - (recent.get(key) || 0) < 10000) return;
   recent.set(key, now);
   if (recent.size > 50) recent.delete(recent.keys().next().value);
 
@@ -42,8 +41,8 @@ function enqueue(type, message) {
 export const toast = Object.freeze({
   error: (message) => enqueue("error", message),
   warning: (message) => enqueue("warning", message),
-  info: (message) => enqueue("info", message),
-  success: (message) => enqueue("success", message),
+  info: () => {},
+  success: () => {},
 });
 
 export function friendlyError(error, fallback) {

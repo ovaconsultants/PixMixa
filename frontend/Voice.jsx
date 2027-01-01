@@ -72,11 +72,11 @@ export function useVoice({ active, busy, blocked, input, write }) {
     } catch (e) {
       if (!signal.aborted) {
         if (e.name === "NotAllowedError")
-          toast.warning("Allow microphone access in site settings.");
+          toast.error("Allow microphone access in site settings.");
         else if (e.name === "NotFoundError")
-          toast.warning("No microphone found. Connect one and try again.");
+          toast.error("No microphone found. Connect one and try again.");
         else if (e.name === "NotReadableError")
-          toast.warning(
+          toast.error(
             "Microphone unavailable. Check whether another app is using it.",
           );
         else

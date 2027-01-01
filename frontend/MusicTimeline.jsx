@@ -113,7 +113,7 @@ export function Wave({ file, style }) {
       .catch(() => {
         if (active) {
           set(false);
-          toast.warning(
+          toast.error(
             "Audio waveform is unavailable; playback and editing can continue.",
           );
         }
